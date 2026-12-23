@@ -71,5 +71,9 @@ COPY --from=web /src/dist/ web/
 COPY --from=scope /scope/ web/scope/
 COPY --from=wasm /dist/ wasm/
 COPY LICENSE THIRD-PARTY-NOTICES.md ./
+COPY ccmsim/ /opt/ccmsim/
+RUN bash /opt/ccmsim/package.sh /opt/ccmsim/dist \
+    && bash /opt/ccmsim/test.sh /opt/ccmsim/dist \
+    && install -m755 /opt/ccmsim/wpilib-ccmsim /usr/local/bin/
 USER coder
 WORKDIR /home/coder

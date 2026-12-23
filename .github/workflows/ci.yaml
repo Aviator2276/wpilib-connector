@@ -129,6 +129,7 @@ jobs:
           shellcheck -S warning wasm/build.sh bridge/build.sh tests/robots/make-project.sh \
             tests/parity/native.sh tests/vendor-matrix/run.sh tests/ci/run-in-image.sh \
             tests/ci/beta.sh images/beta/seed.sh images/beta/wpilib-practice
+          shellcheck -S warning ccmsim/*.sh ccmsim/wpilib-ccmsim
 
   # Runs the module's bun tests inside the coder/registry harness (which provides
   # the ~test utilities). Needs Docker with --network=host: native on this runner.

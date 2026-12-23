@@ -4,6 +4,9 @@
 separate workspace image, browser Sim GUI and AdvantageScope practice robot.
 The instructions below cover the 2026 image.
 
+**ccmsim:** The [local Java library and device-driven demo](ccmsim/README.md)
+use the 2027 beta. The existing `wpilib-practice` project stays available.
+
 The WPILib Robot Simulation GUI in a browser tab, for FRC teams working in
 [Coder](https://coder.com) workspaces. One button on the dashboard; no VNC, no
 display, nothing to install on the student's computer.

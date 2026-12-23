@@ -6,6 +6,19 @@ const browser = await chromium.launch({ args: ["--no-sandbox", "--enable-unsafe-
 const proxy = await prefixProxy("/@student/lab.main/apps/wpilib-sim/");
 try {
   const page = await browser.newPage({ viewport: { width: 1600, height: 800 } });
+  const demo = process.env.PROJECT === "ccmsim";
+  if (demo) {
+    // The normal low-bandwidth viewer subscribes only to displayed signals.
+    // Test saved logging preferences so diagnostics are available for assertions.
+    await page.addInitScript(() => {
+      const key = "AdvantageScopeLite/prefs";
+      if (location.pathname.endsWith("/scope/") && !localStorage.getItem(key)) {
+        localStorage.setItem(key, JSON.stringify({
+          coordinateSystem: "center-red", field3dModeAc: "low-power", liveSubscribeMode: "logging",
+        }));
+      }
+    });
+  }
   // SDL reads the Gamepad API. This fixture tests the browser mapping without
   // relying on USB access on a CI runner.
   await page.addInitScript(() => {
@@ -34,7 +47,7 @@ try {
     }
   });
   page.on("pageerror", (e) => {
-    console.error(e.message.slice(0, 300));
+    console.error(e.stack?.slice(0, 800) ?? e.message);
     errors.push(e.message);
   });
   page.on("console", (msg) => console.log(msg.text().slice(0, 210)));
@@ -75,6 +88,12 @@ try {
       {key: xKey, x: before}, {timeout: 30000});
     console.log("Autonomous travel (m)", (await position()).value - before);
     await hub.waitForFunction(() => window.log?.getNumber("NT:/Practice/Fuel/0/translation/x", 0, Infinity)?.values.at(-1) > 2);
+    if (demo) {
+      await hub.waitForFunction(() => window.log?.getNumber("NT:/Practice/Fuel/0/translation/z", 0, Infinity)?.values.at(-1) < 0.1);
+      await hub.waitForFunction(() => window.log?.getNumber("NT:/ccmsim/Rollers/Shared/Speed/length", 0, Infinity)?.values.length);
+      assert.ok(Math.abs(await hub.evaluate(() =>
+        window.log.getNumber("NT:/Practice/Robot/translation/y", 0, Infinity).values.at(-1))) < 0.01);
+    }
     await click(38, 153);
     // Drag the first keyboard to joystick slot zero, then drive in teleop.
     const assign = async (y) => {
@@ -100,19 +119,46 @@ try {
     }
     assert.ok(inputs.some(data => data[">axes"][1] < 0));
     console.log("Keyboard travel (m)", (await position()).value - teleop);
+    if (demo) {
+      await click(38, 171);
+      await page.keyboard.down("a");
+      try {
+        await hub.waitForFunction(() => window.log?.getNumber("NT:/ccmsim/yawRadians", 0, Infinity)?.values.at(-1) > 0.01);
+      } finally {
+        await page.keyboard.up("a");
+        await click(38, 153);
+      }
+      console.log("Keyboard left turn produced positive yaw");
+    }
     await assign(403);
     await click(38, 171);
     const reverse = (await position()).value;
+    const reverseMeters = demo ? await hub.evaluate(() =>
+      window.log.getNumber("NT:/ccmsim/leftMeters", 0, Infinity).values.at(-1)) : reverse;
     await page.evaluate(() => {
       const pad = navigator.getGamepads()[0];
       pad.axes[1] = 0.65;
       pad.timestamp = performance.now();
     });
     await hub.waitForFunction(({key, x}) => window.log?.getNumber(key, 0, Infinity)?.values.at(-1) < x - 0.2,
-      {key: xKey, x: reverse}, {timeout: 30000});
+      {key: demo ? "NT:/ccmsim/leftMeters" : xKey, x: reverseMeters}, {timeout: 30000});
+    if (demo) {
+      await hub.waitForFunction(() => window.log?.getBoolean("NT:/ccmsim/enabled", 0, Infinity)?.values.at(-1));
+      await page.evaluate(() => {
+        const pad = navigator.getGamepads()[0];
+        pad.connected = false;
+        pad.timestamp = performance.now();
+        navigator.getGamepads = () => [null, null, null, null];
+        window.dispatchEvent(Object.assign(new Event("gamepaddisconnected"), {gamepad: pad}));
+      });
+      await hub.waitForFunction(() => window.log?.getBoolean("NT:/ccmsim/enabled", 0, Infinity)?.values.at(-1) === false);
+      console.log("Gamepad disconnect disabled the robot");
+    }
     await click(38, 153);
     assert.ok(inputs.some(data => data[">axes"][1] > 0.5));
-    console.log("Simulated gamepad travel (m)", (await position()).value - reverse);
+    const end = demo ? await hub.evaluate(() =>
+      window.log.getNumber("NT:/ccmsim/leftMeters", 0, Infinity).values.at(-1)) : (await position()).value;
+    console.log("Simulated gamepad travel (m)", end - reverseMeters);
     console.log("3D downloads", [...models]);
     for (const model of ["Field3d_2026FRCFieldV2/model.glb", "Field3d_2026FRCFieldV2/model_0.glb", "Robot_2026FRCKitBotV2/model.glb"]) {
       assert.ok([...models].some(path => path.endsWith(model)), model);
@@ -139,6 +185,24 @@ try {
     assert.ok((await canvas.boundingBox()).height >= 680);
     assert.ok(page.frames().includes(hub));
     assert.equal(sockets.filter(s => s.endsWith("/hal")).length, 1);
+    if (demo) {
+      const seconds = await hub.evaluate(() => window.log.getNumber("NT:/ccmsim/seconds", 0, Infinity).values.at(-1));
+      const prefs = await page.evaluate(() => localStorage.getItem("AdvantageScopeLite/prefs"));
+      assert.ok(prefs);
+      // Disconnect only the viewer. The robot and HAL session stay alive.
+      const src = await viewer.getAttribute("src");
+      await viewer.evaluate(node => { node.src = "about:blank"; });
+      await page.waitForFunction(() => document.querySelector("iframe").contentWindow.location.href === "about:blank");
+      await viewer.evaluate((node, url) => { node.src = url; }, src);
+      await page.waitForFunction(t => {
+        const log = document.querySelector("iframe")?.contentDocument?.querySelector(".hub-frame")?.contentWindow?.log;
+        return log?.getNumber("NT:/ccmsim/seconds", 0, Infinity)?.values.at(-1) > t &&
+          log?.getNumber("NT:/Practice/Robot/translation/x", 0, Infinity)?.values.length;
+      }, seconds, {timeout: 60000});
+      assert.equal(await page.evaluate(() => localStorage.getItem("AdvantageScopeLite/prefs")), prefs);
+      assert.equal(sockets.filter(s => s.endsWith("/hal")).length, 1);
+      console.log("Viewer reconnected with saved preferences and continuing simulation time");
+    }
   } finally {
     console.log("Last joystick input", inputs.at(-1));
     await page.screenshot({ path: "/tmp/beta.png" });
