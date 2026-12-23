@@ -5,6 +5,7 @@ import { EndedOverlay } from "../components/EndedOverlay";
 import { FilePicker } from "../components/FilePicker";
 import { StatusCard } from "../components/StatusCard";
 import { StatusPill } from "../components/StatusPill";
+import { Workspace } from "../components/Workspace";
 import { startSimGui, useGui } from "../lib/simgui";
 import { useStatus } from "../lib/status";
 import { useUi } from "../lib/ui";
@@ -16,7 +17,7 @@ const HAL_WAIT_MS = 4000;
 
 export const Route = createRootRoute({ component: Root });
 
-function ScopePane({ visible }: { visible: boolean }) {
+function ScopePane() {
   const host = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
   useEffect(() => {
@@ -30,7 +31,7 @@ function ScopePane({ visible }: { visible: boolean }) {
     return () => observer.disconnect();
   }, []);
   return (
-    <div ref={host} hidden={!visible} className="h-full w-1/2 overflow-hidden border-l border-slate-600">
+    <div ref={host} className="size-full overflow-hidden">
       <iframe
         title="AdvantageScope Lite"
         src={api("scope/")}
@@ -52,9 +53,9 @@ function Root() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { status } = state;
   const running = status?.sim.running ?? false;
-  const [scope, setScope] = useState(true);
   const [available, setAvailable] = useState(false);
   useEffect(() => {
+    if (new URLSearchParams(location.search).get("view") === "sim") return;
     fetch(api("scope/index.html"), { method: "HEAD" })
       .then((r) => setAvailable(r.ok))
       .catch(() => setAvailable(false));
@@ -92,17 +93,11 @@ function Root() {
   const ended = started && !running;
 
   return (
-    <div className="flex h-full w-full flex-col">
-      {available && (
-        <nav className="flex items-center gap-4 bg-slate-900 px-4 py-2 text-sm text-white">
-          <strong className="mr-auto">WPILib Simulator</strong>
-          <button type="button" aria-expanded={scope} onClick={() => setScope(!scope)}>
-            {scope ? "Hide" : "Show"} AdvantageScope
-          </button>
-          <a href={api("scope/")} target="_blank" rel="noreferrer">Open in new tab</a>
-        </nav>
-      )}
-      <div className="flex min-h-0 flex-1">
+    <div className="flex size-full">
+      <Workspace
+        scope={available && <ScopePane />}
+        status={started && status && <StatusPill status={status} toolbar />}
+      >
         <main className="relative h-full min-w-0 flex-1">
           <div id="simgui-host" className="absolute inset-0">
             <canvas
@@ -117,15 +112,14 @@ function Root() {
             <StatusCard state={state} loading={gui.phase === "loading"} error={gui.error} />
           )}
           {ended && <EndedOverlay />}
-          {started && status && <StatusPill status={status} />}
-          <Outlet />
+          {!available && started && status && <StatusPill status={status} />}
         </main>
-        {available && <ScopePane visible={scope} />}
         {ui.drawerOpen && started && status && (
           <CameraDrawer cameras={status.cameras} width={ui.drawerWidth} />
         )}
-        {gui.dialog && <FilePicker key={gui.dialog.id} request={gui.dialog} />}
-      </div>
+      </Workspace>
+      <Outlet />
+      {gui.dialog && <FilePicker key={gui.dialog.id} request={gui.dialog} />}
     </div>
   );
 }

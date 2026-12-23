@@ -95,9 +95,9 @@ export function FilePicker({ request }: { request: DialogRequest }) {
         cancelDialog();
       }}
       aria-labelledby="file-picker-title"
-      className="m-auto w-[min(92vw,34rem)] rounded-lg border border-white/10 bg-glass-window p-0 text-glass-text shadow-2xl backdrop:bg-black/50"
+      className="m-auto w-[min(92vw,34rem)] rounded border border-glass-border bg-glass-window p-0 text-glass-text backdrop:bg-black/50"
     >
-      <h2 id="file-picker-title" className="rounded-t-lg bg-glass-title px-4 py-2.5 text-sm font-semibold">
+      <h2 id="file-picker-title" className="border-b border-glass-border bg-glass-title px-4 py-1.5 text-sm font-semibold">
         {request.title}
       </h2>
 

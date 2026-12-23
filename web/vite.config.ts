@@ -18,7 +18,7 @@ export default defineConfig({
   build: { target: "es2022", sourcemap: false, assetsDir: "assets" },
   server: {
     proxy: Object.fromEntries(
-      ["/api", "/wasm", "/cam", "/healthz"]
+      ["/api", "/wasm", "/cam", "/healthz", "/scope/"]
         .map((p) => [p, { target: daemon }] as const)
         .concat(["/nt", "/hal"].map((p) => [p, { target: daemon, ws: true }] as const)),
     ),

@@ -25,7 +25,7 @@ export function CameraDrawer({ cameras, width }: { cameras: Camera[]; width: num
   return (
     <aside
       aria-label="Cameras"
-      style={{ width }}
+      style={{ width, maxWidth: "80%" }}
       className="relative flex h-full shrink-0 flex-col border-l border-black/40 bg-glass-window"
     >
       <div
@@ -54,7 +54,9 @@ export function CameraDrawer({ cameras, width }: { cameras: Camera[]; width: num
             aria-label="Close camera panel"
             className="hover:text-white"
           >
-            ✕
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16">
+              <path d="M3 3l10 10M13 3L3 13" stroke="currentColor" strokeWidth="1.5" />
+            </svg>
           </button>
         </span>
       </header>

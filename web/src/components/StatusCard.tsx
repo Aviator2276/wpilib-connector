@@ -4,7 +4,7 @@ import { Dot } from "./Dot";
 
 function Row({ ok, waiting, children }: { ok: boolean; waiting: boolean; children: ReactNode }) {
   return (
-    <li className="flex items-center gap-3 py-1.5">
+    <li className="flex items-center gap-2 py-0.5">
       <Dot
         tone={ok ? "ok" : waiting ? "wait" : "off"}
         label={ok ? "connected" : waiting ? "connecting" : "not connected"}
@@ -14,15 +14,17 @@ function Row({ ok, waiting, children }: { ok: boolean; waiting: boolean; childre
   );
 }
 
-function Shell({ title, children }: { title: string; children: ReactNode }) {
+export function StatusWindow({ title, children, overlay = false }: {
+  title: string; children: ReactNode; overlay?: boolean;
+}) {
   return (
-    <div className="absolute inset-0 z-20 grid place-items-center bg-glass-backdrop p-6">
+    <div className={`absolute inset-0 z-20 flex overflow-auto p-2 ${overlay ? "bg-black/55" : "bg-glass-backdrop"}`}>
       <section
         aria-live="polite"
-        className="w-full max-w-md rounded-lg border border-white/10 bg-glass-window shadow-2xl"
+        className="m-auto w-full max-w-[26rem] min-w-0 overflow-hidden rounded border border-glass-border bg-glass-window wrap-anywhere"
       >
-        <h1 className="rounded-t-lg bg-glass-title px-5 py-3 text-base font-semibold">{title}</h1>
-        <div className="px-5 py-4 text-sm leading-relaxed">{children}</div>
+        <h1 className="border-b border-glass-border bg-glass-title px-3 py-1.5 text-sm font-semibold">{title}</h1>
+        <div className="p-3 text-[13px] leading-5">{children}</div>
       </section>
     </div>
   );
@@ -42,7 +44,7 @@ export function StatusCard({
 
   if (error) {
     return (
-      <Shell title="The Sim GUI could not start">
+      <StatusWindow title="The Sim GUI could not start">
         <p className="text-glass-muted">{error}</p>
         <button
           type="button"
@@ -51,40 +53,37 @@ export function StatusCard({
         >
           Reload
         </button>
-      </Shell>
+      </StatusWindow>
     );
   }
 
-  if (!status) {
+  if (!status || !daemonUp) {
     return (
-      <Shell title="WPILib Simulator">
+      <StatusWindow title="WPILib Simulator">
         <p className="text-glass-muted">
           {daemonUp ? "Connecting to the workspace…" : "The workspace is not answering. Retrying…"}
         </p>
-      </Shell>
+      </StatusWindow>
     );
   }
 
   const running = status.sim.running;
   return (
-    <Shell title={running ? "Robot program found, connecting" : "No simulation running"}>
+    <StatusWindow title={loading ? "Loading Sim GUI…" : running ? "Connecting to robot…" : "No simulation running"}>
       {!running && (
         <>
           <p>
-            Start one from VS Code with{" "}
-            <strong className="font-semibold">WPILib: Simulate Robot Code</strong>, or run this in
-            your robot project:
+            In VS Code, choose <strong>WPILib: Simulate Robot Code</strong> or run this in your robot project:
           </p>
-          <pre className="my-3 overflow-x-auto rounded bg-black/40 px-3 py-2 font-mono text-[13px]">
+          <pre className="my-2 overflow-x-auto rounded-xs bg-glass-backdrop px-2 py-1.5 font-mono">
             ./gradlew {status.config.bundles[0]?.startsWith("2027.") ? "run" : "simulateJava"}
           </pre>
           <p className="text-glass-muted">
-            Robot projects live in <code className="font-mono">{status.config.projectsDir}</code>.
-            This page connects by itself when the simulation starts.
+            Projects are in <code>{status.config.projectsDir}</code>. This page connects automatically.
           </p>
         </>
       )}
-      <ul className="mt-3 border-t border-white/10 pt-3">
+      <ul className={running ? "" : "mt-2 border-t border-white/15 pt-2"}>
         <Row ok={running} waiting={false}>
           Robot program{running && status.sim.project ? `: ${status.sim.project}` : ""}
         </Row>
@@ -101,6 +100,6 @@ export function StatusCard({
           </Row>
         )}
       </ul>
-    </Shell>
+    </StatusWindow>
   );
 }

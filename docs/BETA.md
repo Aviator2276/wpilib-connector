@@ -60,7 +60,15 @@ Edit `src/main/java/frc/robot/Robot.java` to change the autonomous routine or co
 5. Select **Disable** before changing inputs. Select **Autonomous**, then **Enable** to run the programmed routine.
 
 See the [2027 Sim GUI instructions](https://docs.wpilib.org/en/2027/docs/software/wpilib-tools/robot-simulation/simulation-gui.html).
-Use **Hide AdvantageScope** to give the Sim GUI the full window. **Open in new tab** opens the viewer separately.
+
+Click a pane name to hide or restore it. Drag the grip beside either name to a
+workspace edge, or use the toolbar to tile side by side, stack or swap panes.
+Drag the divider or focus it and press the arrow keys to resize. Double-click
+the divider or press Enter to return to equal sizes.
+
+Disable the robot before hiding the Sim GUI or changing tabs. Hiding keeps it
+connected. The arrow beside either name splits the workspace into two standalone
+tabs, reloading both tools. Reopen **WPILib Simulator** from Coder to tile again.
 
 ## Practice field and other projects
 
