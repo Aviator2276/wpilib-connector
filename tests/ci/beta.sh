@@ -6,6 +6,13 @@ name="websim-beta-$$"
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 docker run -d --name "$name" --platform linux/amd64 "$image" sleep infinity >/dev/null
 trap 'docker rm -f "$name" >/dev/null' EXIT
+docker exec "$name" bash -ec '
+  command -v ssh dig nc pip3 /opt/coder-tools/tar
+  sudo -n -l /usr/sbin/ip route replace default via 172.30.0.2
+  if sudo -n true 2>/dev/null; then exit 1; fi
+  python -m venv /tmp/student
+  /tmp/student/bin/python -m pip --version
+  javac -version | grep "^javac 25"'
 # Match Terraform's template markers literally.
 # shellcheck disable=SC2016
 sed -e 's/\$\${/${/g' -e 's/"\${PORT}"/"13300"/' -e 's/"\${AUTO_DISABLE}"/"true"/' \

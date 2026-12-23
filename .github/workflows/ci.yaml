@@ -9,11 +9,28 @@ jobs:
   beta:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@v4
       - run: python3 images/beta/test_update.py
       - run: docker build -f images/Dockerfile.beta -t websim:beta .
       - run: bash tests/ci/beta.sh websim:beta
+      - uses: docker/login-action@v3
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish tested beta image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          image=ghcr.io/aviator2276/wpilib-workspace
+          docker tag websim:beta "$image:2027-beta-$GITHUB_SHA"
+          docker push "$image:2027-beta-$GITHUB_SHA"
+          docker tag websim:beta "$image:2027-beta"
+          docker push "$image:2027-beta"
 
   daemon:
     runs-on: ubuntu-latest

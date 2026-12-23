@@ -29,6 +29,15 @@ Use the module in `registry/aviator2277/modules/wpilib-sim` and keep access owne
 Give each workspace its own network namespace. The simulator uses fixed ports.
 The template and existing workspaces require a separate rollout.
 
+The `Java-Python-Developer-2027-Beta` staging template in `Custom-Coder-Templates`
+pins code-server 4.151.0 and uses the image's `bsdtar` for installation.
+The image allows `coder` to set the default route through `172.30.0.2` with sudo.
+The template stops startup if that command fails.
+
+After the beta job passes on a push to `main`, CI publishes the tested image to
+`ghcr.io/aviator2276/wpilib-workspace` with tags `2027-beta` and `2027-beta-<commit SHA>`.
+The weekly release check only proposes changes.
+
 ## Drive the practice robot
 
 Run these commands in the beta workspace:
