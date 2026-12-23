@@ -44,6 +44,15 @@ RUN bun install --frozen-lockfile && bun run test && bun run build
 
 FROM practice AS workspace
 USER root
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      sudo iproute2 dnsutils netcat-openbsd openssh-client python3-pip python-is-python3 \
+      procps less nano jq libarchive-tools \
+    && rm -rf /var/lib/apt/lists/* \
+    && gpasswd -d coder sudo \
+    && mkdir -p /opt/coder-tools && ln -s /usr/bin/bsdtar /opt/coder-tools/tar \
+    && echo 'coder ALL=(root) NOPASSWD: /usr/sbin/ip route replace default via 172.30.0.2' \
+       > /etc/sudoers.d/wpilib-route \
+    && chmod 0440 /etc/sudoers.d/wpilib-route && visudo -c
 WORKDIR /opt/wpilib-websim
 COPY daemon/ /tmp/daemon/
 COPY --chmod=755 images/beta/wpilib-practice /usr/local/bin/wpilib-practice
