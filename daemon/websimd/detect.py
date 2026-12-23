@@ -79,12 +79,14 @@ def list_bundles(wasm_dir: Path) -> list[str]:
 
 
 def choose_bundle(bundles: list[str], wpilib_version: str | None) -> str | None:
-    """Exact version, else the newest bundle of the same season, else the newest."""
+    """Require an exact beta match. Preserve the 2026 season fallback."""
     if not bundles:
         return None
     if wpilib_version:
         if wpilib_version in bundles:
             return wpilib_version
+        if wpilib_version.startswith("2027.") or bundles[0].startswith("2027."):
+            return None
         season = wpilib_version.split(".", 1)[0]
         for b in bundles:
             if b.split(".", 1)[0] == season:

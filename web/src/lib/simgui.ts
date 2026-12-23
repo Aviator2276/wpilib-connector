@@ -269,7 +269,12 @@ export async function startSimGui(canvas: HTMLCanvasElement, status: SimStatus):
   if (state.phase !== "idle") return;
   const bundle = status.sim.bundle;
   if (!bundle) {
-    set({ phase: "error", error: "No Sim GUI bundle is installed in this workspace image." });
+    const version = status.sim.wpilibVersion;
+    set({
+      phase: "error",
+      error: version ? `No matching Sim GUI for WPILib ${version}. Installed: ${status.config.bundles.join(", ") || "none"}.`
+        : "No Sim GUI bundle is installed in this workspace image.",
+    });
     return;
   }
   set({ phase: "loading", project: status.sim.project, startedAt: status.sim.startedAt });

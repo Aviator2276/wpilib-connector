@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Create an editable copy. Never replace a student's work.
+set -euo pipefail
+target="${1:-$HOME/projects/Practice}"
+mkdir -p "$(dirname "$target")"
+mkdir "$target"
+cp -R /opt/wpilib-seed/project/. "$target/"
+echo "Created $target"

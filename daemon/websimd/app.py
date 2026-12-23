@@ -69,6 +69,11 @@ def create_app(cfg: Config) -> web.Application:
     async def get_status(_: web.Request) -> web.Response:
         return web.json_response(status.to_json(), headers={"Cache-Control": "no-store"})
 
+    async def nt_ready(_: web.Request) -> web.Response:
+        return web.Response(
+            status=204 if status.nt_up else 503, headers={"Cache-Control": "no-store"}
+        )
+
     async def events(request: web.Request) -> web.StreamResponse:
         """Server-sent events: the status object, on connect and on every change."""
         response = web.StreamResponse(
@@ -129,6 +134,7 @@ def create_app(cfg: Config) -> web.Application:
     r = app.router
     r.add_get("/healthz", healthz)
     r.add_get("/api/status", get_status)
+    r.add_get("/api/nt-ready", nt_ready)
     r.add_get("/api/events", events)
     r.add_post("/api/sim/disable", disable)
     r.add_get("/api/storage/{name}", files.get_storage)
@@ -142,6 +148,7 @@ def create_app(cfg: Config) -> web.Application:
     r.add_get("/hal", hal)
     r.add_get("/cam/{port}/stream.mjpg", cam)
     r.add_get("/wasm/{path:.+}", site.wasm)
+    r.add_get("/scope/{path:.*}", site.scope)
     r.add_route("*", "/api/{rest:.*}", _not_found)
     r.add_get("/{path:.*}", site.site)
     return app

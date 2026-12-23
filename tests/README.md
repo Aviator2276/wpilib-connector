@@ -1,5 +1,16 @@
 # Tests
 
+## 2027 Java beta
+
+Build and run the [beta image tests](../docs/BETA.md). The test creates a fresh
+practice project, runs its physics tests offline and starts a Java robot.
+Chromium selects Autonomous and Teleoperated in the WASM canvas.
+The test reads robot and Fuel positions from AdvantageScope, then checks keyboard
+and simulated Gamepad API input. Physical USB controllers require separate testing.
+The test leaves AdvantageScope's beta acknowledgement for the user.
+
+## 2026
+
 | Suite | Where | Needs | What it checks |
 |---|---|---|---|
 | Daemon unit tests | `daemon/tests` | `uv` | HAL cache and coalescing, snapshot on connect, single upstream connection, echo to other tabs, auto-disable, storage and path confinement, NT and camera proxies, static hosting |

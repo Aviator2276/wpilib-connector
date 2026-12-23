@@ -75,6 +75,8 @@ export async function prefixProxy(prefix, target = BASE) {
       },
     );
     upstream.on("error", () => res.writeHead(502).end());
+    // A closed tab must also close its upstream SSE stream.
+    res.on("close", () => upstream.destroy());
     req.pipe(upstream);
   });
   server.on("upgrade", (req, socket, head) => {

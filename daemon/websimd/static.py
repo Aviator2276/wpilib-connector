@@ -68,6 +68,17 @@ class StaticSite:
             raise web.HTTPNotFound()
         return file_response(request, path)
 
+    async def scope(self, request: web.Request) -> web.Response:
+        rel = request.match_info["path"] or "index.html"
+        if rel.rstrip("/") == "assets":
+            rel = "assets.json"
+        elif rel.startswith("assets/"):
+            rel = "bundledAssets/" + rel.removeprefix("assets/")
+        path = _safe_join(self.web_dir / "scope", rel)
+        if path is None or not path.is_file():
+            raise web.HTTPNotFound()
+        return file_response(request, path)
+
     async def site(self, request: web.Request) -> web.Response:
         rel = request.match_info.get("path", "")
         if rel:

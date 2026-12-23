@@ -45,6 +45,11 @@ else
 fi
 
 # --- 2. VS Code: simulate without asking which extensions to run --------------
+if [ -f "$INSTALL/2027.env" ]; then
+  # A persistent Coder home can hide the JDK and wrapper settings in the image.
+  mkdir -p "$HOME/.gradle/permwrapper"
+  cp -R --update=none /opt/wpilib-seed/gradle/permwrapper/. "$HOME/.gradle/permwrapper/"
+fi
 # "WPILib: Simulate Robot Code" shows a picker unless this is set; with it the
 # extension uses the defaults, which the init script has already chosen.
 "$INSTALL/venv/bin/python" - "$HOME/.local/share/code-server/Machine/settings.json" << 'PY' || log "could not update code-server settings (continuing)"
@@ -58,8 +63,12 @@ try:
         raise ValueError("settings.json is not an object")
 except FileNotFoundError:
     settings = {}
-if settings.get("wpilib.skipSelectSimulateExtension") is not True:
-    settings["wpilib.skipSelectSimulateExtension"] = True
+desired = {"wpilib.skipSelectSimulateExtension": True}
+if os.path.isfile("/opt/wpilib-websim/2027.env"):
+    for key in ("java.jdt.ls.java.home", "java.import.gradle.java.home"):
+        desired[key] = "/usr/lib/jvm/java-25-openjdk-amd64"
+if any(settings.get(key) != value for key, value in desired.items()):
+    settings.update(desired)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + ".tmp"
     with open(tmp, "w") as f:

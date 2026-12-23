@@ -15,6 +15,25 @@ from websimd.detect import choose_bundle, list_bundles, project_wpilib_version
 from websimd.ntwatch import stream_port
 
 
+async def test_scope_proxy(cfg, aiohttp_client):
+    root = cfg.web_dir / "scope"
+    model = root / "bundledAssets" / "kitbot"
+    model.mkdir(parents=True)
+    (root / "index.html").write_text("<head></head>")
+    (root / "assets.json").write_text('{"kitbot/model.glb":null}')
+    (model / "model.glb").write_bytes(b"glTF")
+    app = create_app(cfg)
+    client = await aiohttp_client(app)
+    assert (await client.get("/api/nt-ready")).status == 503
+    app[STATUS].nt_up = True
+    assert (await client.get("/api/nt-ready")).status == 204
+    assert await (await client.get("/scope/")).text() == "<head></head>"
+    assert await (await client.get("/scope/assets")).json() == {"kitbot/model.glb": None}
+    assert await (await client.get("/scope/assets/kitbot/model.glb")).read() == b"glTF"
+    assert (await client.get("/scope/logs")).status == 404
+    assert (await client.post("/scope/assets")).status >= 400
+
+
 async def test_healthz_and_status_shape(cfg, aiohttp_client):
     client = await aiohttp_client(create_app(cfg))
     resp = await client.get("/healthz")
@@ -52,6 +71,8 @@ def test_bundle_selection(site, project):
     assert choose_bundle(bundles, "2031.1.1") == "2026.2.1"  # unknown season, newest
     assert choose_bundle(bundles, None) == "2026.2.1"
     assert choose_bundle([], "2026.2.1") is None
+    assert choose_bundle(bundles, "2027.1-1.0-beta") is None
+    assert choose_bundle(["2027.1-1.0-beta"], "2027.1-1.1-beta") is None
 
 
 def test_gradlerio_version_forms(tmp_path):

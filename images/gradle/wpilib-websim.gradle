@@ -64,7 +64,7 @@ if (websimEnabled) {
                     }
 
                     exts.all { ext ->
-                        if (ext.name == 'Sim GUI') {
+                        if (ext.name == 'Sim GUI' || ext.name == 'Use Real DriverStation') {
                             ext.defaultEnabled.set(false)
                         }
                         if (ext.name == 'Sim Websockets Server' || ext.name == 'Web Sim Bridge') {
