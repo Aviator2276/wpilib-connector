@@ -1,25 +1,126 @@
 @import "tailwindcss";
 
-/*
- * Shell colours are sampled from the Glass theme so the surrounding UI does
- * not clash with the canvas. Shell text uses the system UI font on purpose:
- * it never imitates the GUI's ProggyDotted, so a shell element cannot be
- * mistaken for a broken Glass window.
- */
+/* Sampled from the WPILib 2027 beta 1 Sim GUI. */
 @theme {
-  --color-glass-backdrop: #738c99; /* clear colour */
-  --color-glass-window: #111517; /* window background */
-  --color-glass-menubar: #555675; /* main menu bar */
-  --color-glass-title: #5659a0; /* window title bar */
-  --color-glass-header: #373a75; /* collapsing header / selection */
-  --color-glass-accent: #6a6acb; /* active table header */
-  --color-glass-text: #e6e8ee;
-  --color-glass-muted: #9aa3b2;
+  --color-glass-backdrop: #13161a;
+  --color-glass-window: #292b30;
+  --color-glass-menubar: #32373e;
+  --color-glass-title: #363b42;
+  --color-glass-header: #434851;
+  --color-glass-accent: #545e6c;
+  --color-glass-border: #6b7481;
+  --color-glass-text: #f0f2f6;
+  --color-glass-muted: #bdc5d0;
   --color-ok: #4ade80;
   --color-wait: #fbbf24;
   --color-bad: #f87171;
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
+
+* {
+  scrollbar-color: var(--color-glass-border) var(--color-glass-window);
+  scrollbar-width: thin;
+}
+
+::selection { background: #475e80; color: white; }
+button:enabled, a { cursor: pointer; }
+:is(button, a, [role="separator"]):focus-visible {
+  outline: 2px solid #bbdbff;
+  outline-offset: -2px;
+}
+
+.workspace-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 2px 0;
+  gap: 3px;
+  background: var(--color-glass-window);
+  border-bottom: 1px solid var(--color-glass-border);
+  font-size: 12px;
+  line-height: 1;
+  user-select: none;
+}
+.workspace-bar button, .grip {
+  display: grid;
+  place-items: center;
+  height: 25px;
+  min-width: 28px;
+  border-radius: 2px;
+}
+.pane-control {
+  display: flex;
+  background: var(--color-glass-menubar);
+  border-radius: 3px;
+}
+.workspace-status {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding-inline: 10px;
+}
+.workspace-status button[aria-pressed="true"] { text-decoration: underline; }
+.pane-control:has([aria-pressed="true"]), .layout-buttons [aria-pressed="true"] {
+  background: var(--color-glass-header);
+  box-shadow: inset 0 0 0 1px var(--color-glass-border);
+}
+.pane-control [aria-pressed] { padding: 0 6px 0 2px; font-weight: 500; }
+.pane-control [aria-pressed="false"] { color: var(--color-glass-muted); text-decoration: line-through; }
+.workspace-bar button:enabled:hover, .grip:hover { background: var(--color-glass-accent); }
+.layout-buttons button:disabled { opacity: .45; }
+@media (width < 680px) {
+  .workspace-status { order: 1; width: 100%; }
+}
+.grip { order: -1; min-width: 21px; cursor: grab; touch-action: none; }
+.grip:active { cursor: grabbing; }
+.tiles {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.tiles.stack { flex-direction: column; }
+.tile {
+  flex-basis: 0;
+  min-width: 0;
+  min-height: 0;
+  isolation: isolate;
+  overflow: hidden;
+}
+.tile:not([hidden]) { display: flex; }
+.divider {
+  order: 1;
+  z-index: 1;
+  flex: 0 0 6px;
+  display: grid;
+  place-items: center;
+  background: var(--color-glass-menubar);
+  cursor: col-resize;
+  touch-action: none;
+}
+.divider::before {
+  content: "";
+  height: 36px;
+  width: 2px;
+  background: var(--color-glass-muted);
+}
+.stack .divider { cursor: row-resize; }
+.stack .divider::before { width: 36px; height: 2px; }
+.divider:is(:hover,:active,:focus-visible) { background: var(--color-glass-accent); }
+.drop-zone {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  border: 2px solid #bbdbff;
+  background: #95c3ff30;
+  pointer-events: none;
+}
+.drop-zone.left { right: 50%; }
+.drop-zone.right { left: 50%; }
+.drop-zone.top { bottom: 50%; }
+.drop-zone.bottom { top: 50%; }
+.tiles:has(.divider:active, .drop-zone) iframe { pointer-events: none; }
 
 html,
 body,

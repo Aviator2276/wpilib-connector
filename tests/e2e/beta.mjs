@@ -117,6 +117,28 @@ try {
     for (const model of ["Field3d_2026FRCFieldV2/model.glb", "Field3d_2026FRCFieldV2/model_0.glb", "Robot_2026FRCKitBotV2/model.glb"]) {
       assert.ok([...models].some(path => path.endsWith(model)), model);
     }
+
+    // Rearranging and hiding panes must preserve both live clients.
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const viewer = page.locator('iframe[title="AdvantageScope Lite"]');
+    const button = name => page.getByRole("button", { name, exact: true });
+    await button("Hide AdvantageScope").click();
+    assert.equal((await canvas.boundingBox()).width, 1280);
+    await button("Stack vertically").click();
+    assert.ok((await canvas.boundingBox()).y < (await viewer.boundingBox()).y);
+    const divider = page.getByRole("separator", { name: "Resize panes" });
+    await divider.press("ArrowDown");
+    assert.equal(await divider.getAttribute("aria-valuenow"), "55");
+    await button("Swap panes").click();
+    assert.ok((await canvas.boundingBox()).y > (await viewer.boundingBox()).y);
+    await button("Hide WPILib Sim").click();
+    assert.equal(await canvas.isVisible(), false);
+    await button("Tile side by side").click();
+    assert.equal(await canvas.count(), 1);
+    assert.equal(await viewer.count(), 1);
+    assert.ok((await canvas.boundingBox()).height >= 680);
+    assert.ok(page.frames().includes(hub));
+    assert.equal(sockets.filter(s => s.endsWith("/hal")).length, 1);
   } finally {
     console.log("Last joystick input", inputs.at(-1));
     await page.screenshot({ path: "/tmp/beta.png" });
