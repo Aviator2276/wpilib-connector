@@ -72,6 +72,11 @@ tabs, reloading both tools. Reopen **WPILib Simulator** from Coder to tile again
 
 ## Practice field and other projects
 
+For a device-driven exercise use `wpilib-ccmsim`, then run `./gradlew run` in
+`~/projects/ccmsim`. This separate [ccmsim sample](../ccmsim/README.md) reads
+PWM outputs. Hold X to spin up and press C while holding X to feed.
+The original practice project's X button still launches directly.
+
 The example uses the 2026 practice field, KitBot and Fuel models with the 2027 software.
 The Java robot advances the drivetrain and pieces once per 20 ms simulation tick.
 The drivetrain feeds encoder distance, rate and IMU yaw back to the simulated hardware.

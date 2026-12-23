@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Opt-in sample. Keep wpilib-practice and existing projects untouched.
+set -euo pipefail
+target=${1:-"$HOME/projects/ccmsim"}
+seed=/opt/wpilib-seed/project
+fixture=/opt/ccmsim
+(cd "$fixture/dist" && sha256sum -c SHA256SUMS)
+mkdir -p "$(dirname "$target")"
+mkdir "$target"
+cp -R "$seed"/{gradle,gradlew,gradlew.bat,build.gradle,settings.gradle,.wpilib,WPILib-License.md} "$target/"
+cp -R "$fixture/consumer/src" "$target/"
+cp -R "$fixture/dist" "$target/ccmsim"
+echo "apply from: 'ccmsim/ccmsim.gradle'" >> "$target/build.gradle"
+echo "Created $target"

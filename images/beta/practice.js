@@ -17,6 +17,8 @@
     tabs: { selected: 1, tabs: [
       { ...tab(0, null, 0), renderer: "/" },
       tab(3, { sources, game: "FRC:2026 Field" }, 135),
+      { ...tab(10, [{ type: "mechanism", logKey: "NT:/ccmsim/Rollers",
+        logType: "Mechanism2d", visible: true, options: {} }], 80), title: "Rollers" },
     ] },
   };
   if (!localStorage.getItem(prefix + "prefs")) {
