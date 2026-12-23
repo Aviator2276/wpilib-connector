@@ -108,7 +108,9 @@ redistributed here.
 
 The beta image includes [AdvantageScope Lite](https://github.com/Mechanical-Advantage/AdvantageScope)
 and the assets in its IPK. The build adapts the NT4 URLs, content security
-policy and first-run layout. The upstream `LICENSE` and `ThirdPartyLicenses.txt`
+policy and first-run layout. The build separates the included 2026 KitBot
+GLB into a chassis, wheels and rollers for the component animation.
+The upstream `LICENSE` and `ThirdPartyLicenses.txt`
 ship in `/opt/wpilib-websim/web/scope/`.
 
 The beta Sim GUI links SDL3. Its license ships with the WASM bundle in

@@ -1,6 +1,6 @@
-# ccmsim 0.1.0-dev.1
+# ccmsim 0.2.0-dev.1
 
-`org.chargingcourses:ccmsim:0.1.0-dev.1` is a local Java 25 library.
+`org.chargingcourses:ccmsim:0.2.0-dev.1` is a workspace-local Java 25 library.
 It models a differential drive, a shared intake/launcher roller, a feeder and Fuel.
 The [handoff](../docs/ccmsim.md) describes the broader project.
 This demo uses illustrative parameters. The instructor's Commands v3 conversion and physical calibration are pending.
@@ -17,15 +17,16 @@ cd ~/projects/ccmsim
 ```
 
 The copy command accepts an alternate directory and refuses an existing one.
+Existing copies keep their original robot code and dependency. To try this version, use `wpilib-ccmsim ~/projects/FieldPractice` and run Gradle there.
 `wpilib-practice` still creates the earlier example. Both projects use the same ports. Run one at a time.
 
 1. Open **WPILib Simulator** and review the AdvantageScope beta notice.
 2. Choose **Autonomous**, then **Enable**. The robot drives forward, collects the center piece, spins up and feeds it.
-3. For manual practice, restart the robot program for a fresh field. Drag **Keyboard 0** onto the **Joystick[0]** label.
+3. Select **Disable**. Drag **Keyboard 0** onto the **Joystick[0]** label. Press **C + V** together while disabled to reset pose, pieces and scores.
 4. Choose **Teleoperated**, then **Enable**. Use **W/S** to drive and **A/D** to turn.
 5. Drive slowly toward the center piece while holding **Z** (intake). Release Z after pickup.
 6. Hold **X** to prepare. The piece should stay in the robot. Keep holding X and press **C** to feed. **V** ejects instead.
-7. Choose **Disable** before changing devices. A gamepad uses axes 1 and 0, then buttons 1 through 4 in Z/X/C/V order.
+7. Choose **Disable** before changing devices. A gamepad uses axes 1 and 0, then raw button indices 0 through 3 in Z/X/C/V order.
 
 In [Robot.java](consumer/src/main/java/frc/robot/Robot.java), change the feeder line to `set(feeder, 0);`.
 Repeat the same inputs. The roller still reaches speed, but the piece stays inside.
@@ -113,8 +114,8 @@ The simulation clock advances independently of viewer connections. A reset resto
 
 ## Demo profile and limits
 
-All values below describe the local demo revision `0.1.0-dev.1`.
-The [original practice model](../images/beta/kitbot/src/main/java/frc/robot/PracticeField.java) supplies the initial pieces and launch geometry.
+All values below describe the local demo revision `0.2.0-dev.1`.
+The welded field uses the bundled field dimensions, WPILib tag locations and [2026 geometry references](https://github.com/Mechanical-Advantage/RobotCode2026Public/blob/main/src/main/java/org/littletonrobotics/frc2026/FieldConstants.java).
 The drive response, roller behavior and PWM assignments are illustrative. None are KitBot measurements.
 
 | Role | Mapping and units |
@@ -126,22 +127,31 @@ The drive response, roller behavior and PWM assignments are illustrative. None a
 | Encoders | DIO 4/5 and 6/7. Positive forward, meters and m/s, π × 0.1524 / 4096 m per pulse. Reset changes only the measurement origin. |
 | Yaw | Flat onboard IMU, radians, positive counterclockwise. Origin at startup. |
 | Test switch | DIO 8, active low after 0.10 m of left travel. Disconnection reports an empty optional and holds the last wire level. Test only. |
-| Field | Center/Red, initial `(0,0,0)`, loose pieces at `(1,0)`, `(1,1)`, `(1,-1)` m. Pickup radius 0.28 m centered 0.45 m ahead. |
-| Release | 0.25 m ahead, 0.50 m high, 3 m/s forward plus chassis motion, 5 m/s upward. Ejection uses 1 m/s forward with no upward speed. |
+| Field | Center/Red, initial `(0,0,0)`, 12 practice pieces. Pickup radius 0.20 m centered 0.45 m ahead. |
+| Release | 0.25 m ahead, 0.50 m high. At nominal speed, 2.6 m/s forward plus chassis motion and 6.2 m/s upward. Ejection uses 1.6 m/s forward. |
 
 Construct `Session.Profile` to override geometry, start, preload, loose pieces, dynamics and release parameters.
-The model accepts one held piece, applies gravity at 9.81 m/s² and stops pieces at 0.075 m center height.
-It omits bounce, contacts, scoring, drag, hood and vision. There are no stock possession or speed sensors.
+The model carries one piece. Collection takes 0.24 seconds. Feed progress follows the feeder's shaft travel and reverses on cancellation.
+The solver uses substeps of at most 5 ms. It models gravity, quadratic drag, ground bounce, rolling resistance and equal-mass Fuel impacts.
+The rotated bumper rectangle stops or slides along walls, hubs, tower envelopes and trench supports. Ramps affect chassis height and pitch.
+The demo assumes the robot clears the trench bar. The bar still deflects airborne Fuel.
+
+The score strip counts each downward entry through a hub opening once the piece reaches the throat.
+Both hubs remain active. Each scored piece returns toward midfield after passing through a simplified chute.
+This exercise omits match timing, zone penalties, tower climbing, detailed contacts inside the hopper, hood adjustment and vision.
+Contact shapes, bounce and friction are approximations. There are no stock possession or speed sensors.
 
 ### Diagnostics and checkpoint tests
 
 `/Practice/Robot` is a `Pose3d`. `/Practice/Fuel` is a `Pose3d[]`, including held pieces.
-The demo publishes every other tick at 25 Hz. The viewer accepts different pose and diagnostic namespaces.
+The demo publishes every 20 ms. Actual display cadence depends on the viewer's rendering mode and hardware.
 `/ccmsim/` includes seconds, enabled, wheel distances, yaw, roller speeds, requested and applied volts, transfer, piece states and fault times.
 Requested volts represent the sampled device output before simulation limits. A controller may already have suppressed a student command.
-Use snapshots for grading. A 25 Hz stream may skip one-tick events.
+Use snapshots for grading. Network and display updates may skip one-tick events.
 
-The bundled KitBot declares no movable components. In the **Rollers** mechanism tab, orange represents the shared roller and blue the feeder.
+The workspace splits the KitBot model into ten moving parts. Wheel angles follow encoder travel; roller angles follow speed at one-eighth scale to reduce aliasing.
+For custom layouts, add `/Practice/Components` as a component source beneath the KitBot. The original two-source preset upgrades automatically.
+In the **Rollers** mechanism tab, orange represents the shared roller and blue the feeder.
 Bars extend left for negative speeds and right for positive speeds. Length increases with speed.
 Existing viewer layouts take precedence. Add `NT:/ccmsim/Rollers` to a Mechanism tab manually if needed.
 
@@ -150,8 +160,8 @@ The [WPILib tests](consumer/src/test/java/frc/robot/BindingsTest.java) also disa
 
 | Tick 100, 2.00 s | Feeder | Roller | First piece | x, z in meters |
 | --- | ---: | ---: | --- | --- |
-| Working | 12 V | 118.66 rad/s | LAUNCHED | 2.050, 1.241 |
-| Broken | 0 V | 118.66 rad/s | HELD | 1.510, 0.500 |
+| Working | 12 V | 118.66 rad/s | LAUNCHED | 1.737, 1.003 |
+| Broken | 0 V | 118.66 rad/s | HELD | 1.205, 0.230 |
 
 Same-JVM deterministic replay checks exact snapshot equality. Encoder distance tolerances allow 0.2 mm and yaw allows 0.00001 rad.
 Use `sim.fault(Session.Fault.JAM, true)` to block transfer. Pass `false` to clear it.
@@ -167,8 +177,6 @@ Other fixtures reverse the right side, remove feeder effort, reduce roller speed
 | AdvantageScope Lite `v27.0.0-beta-1` | 2026 field, KitBot and Fuel. The pinned beta declares January 9, 2027 expiration. Recheck before rollout. |
 | REV and CTRE | Unsupported. REV's `2027.0.0-alpha-9` targets `2027_alpha7`. The demo has no vendor JARs or simulated SPARK MAX follower behavior. |
 
-One emulated run of the plain Java test process took 0.756 s including JVM startup.
-The container peaked at 174 MB including test compilation. These are local observations, not timing guarantees.
 Native amd64, managed Chromebooks, physical startup and live Coder remain unverified.
 
 Before conversion integration, obtain the instructor's revision, bus IDs, output accessors, signs, follower topology, neutral behavior, sensor placement and zero conventions.
