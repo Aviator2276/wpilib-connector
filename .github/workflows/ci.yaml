@@ -6,6 +6,15 @@ on:
   pull_request:
 
 jobs:
+  beta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 images/beta/test_update.py
+      - run: docker build -f images/Dockerfile.beta -t websim:beta .
+      - run: bash tests/ci/beta.sh websim:beta
+
   daemon:
     runs-on: ubuntu-latest
     defaults:
@@ -101,7 +110,8 @@ jobs:
           # -S warning: the remaining notes are about deliberate single
           # quoting of text that is evaluated inside the container.
           shellcheck -S warning wasm/build.sh bridge/build.sh tests/robots/make-project.sh \
-            tests/parity/native.sh tests/vendor-matrix/run.sh tests/ci/run-in-image.sh
+            tests/parity/native.sh tests/vendor-matrix/run.sh tests/ci/run-in-image.sh \
+            tests/ci/beta.sh images/beta/seed.sh images/beta/wpilib-practice
 
   # Runs the module's bun tests inside the coder/registry harness (which provides
   # the ~test utilities). Needs Docker with --network=host: native on this runner.

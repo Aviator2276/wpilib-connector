@@ -3,6 +3,7 @@
 
 usage: collect_licenses.py <allwpilib checkout>   (writes to stdout)
 """
+
 import os
 import sys
 from pathlib import Path
@@ -36,7 +37,10 @@ def main() -> int:
     )
     emsdk = os.environ.get("EMSDK", "/emsdk")
     glfw = Path(emsdk) / "upstream/emscripten/cache/ports/contrib.glfw3/LICENSE.txt"
-    if glfw.is_file():
+    if (src / "fields").is_dir():
+        sdl = next(glfw.parents[1].glob("sdl3/SDL-*/LICENSE.txt"))
+        out.append(section("SDL3", sdl.read_text()))
+    elif glfw.is_file():
         out.append(section("emscripten-glfw (contrib.glfw3 port)", glfw.read_text()))
     else:
         out.append(

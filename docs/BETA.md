@@ -1,0 +1,107 @@
+# WPILib 2027 Java beta
+
+The [version file](../wasm/seasons/2027.env) pins the [WPILib beta](https://github.com/wpilibsuite/allwpilib/releases/tag/v2027.1-1.0-beta),
+[VS Code extension](https://github.com/wpilibsuite/vscode-wpilib/releases/tag/v2027.1.1-beta-1)
+and [AdvantageScope Lite](https://github.com/Mechanical-Advantage/AdvantageScope/releases/tag/v27.0.0-beta-1).
+The workspace uses OpenJDK 25 and the Gradle wrapper from the extension.
+The 2026 image and its native bridge have their own build.
+The beta image starts from Ubuntu 26.04. Compare its packages with your Coder
+base image before switching a workspace that also runs other development tools.
+
+## Build and test
+
+From the repository root, run:
+
+```sh
+docker build --platform linux/amd64 -f images/Dockerfile.beta -t wpilib-workspace:beta-check .
+bash tests/ci/beta.sh wpilib-workspace:beta-check
+```
+
+The image builds the upstream Sim GUI with SDL3 and Emscripten.
+Field images are embedded in the beta WASM file.
+The browser connects to the robot through NetworkTables and the stock HAL WebSocket server.
+The daemon serves AdvantageScope at `scope/` under the same Coder app path.
+It serves the packaged models and excludes the upstream host log and upload services.
+
+Use a separate workspace for this image. Configure the template for Java 25 at
+`/usr/lib/jvm/java-25-openjdk-amd64`. Use a code-server release with VS Code API 1.125.0 or later.
+Use the module in `registry/aviator2277/modules/wpilib-sim` and keep access owner-only.
+Give each workspace its own network namespace. The simulator uses fixed ports.
+The template and existing workspaces require a separate rollout.
+
+## Drive the practice robot
+
+Run these commands in the beta workspace:
+
+```sh
+wpilib-practice
+cd ~/projects/Practice
+./gradlew run
+```
+
+`wpilib-practice` copies a Java project into a new directory. It stops if that directory exists.
+Pass another path as the first argument to create a second copy.
+Edit `src/main/java/frc/robot/Robot.java` to change the autonomous routine or controls.
+
+1. Open **WPILib Simulator** in Coder. Review AdvantageScope's beta notice.
+2. In **System Joysticks**, drag **Keyboard 0** onto **Joystick[0]**. A connected gamepad can also occupy this slot.
+3. Select **Teleoperated**, then **Enable** in **Robot State**. Keep focus on the simulation canvas.
+4. Use **W/S** to drive, **A/D** to turn, **Z** to collect and **X** to launch.
+   The practice robot reads axes 1 and 0 and buttons 1 and 2.
+5. Select **Disable** before changing inputs. Select **Autonomous**, then **Enable** to run the programmed routine.
+
+See the [2027 Sim GUI instructions](https://docs.wpilib.org/en/2027/docs/software/wpilib-tools/robot-simulation/simulation-gui.html).
+Use **Hide AdvantageScope** to give the Sim GUI the full window. **Open in new tab** opens the viewer separately.
+
+## Practice field and other projects
+
+The example uses the 2026 practice field, KitBot and Fuel models with the 2027 software.
+The Java robot advances the drivetrain and pieces once per 20 ms simulation tick.
+The drivetrain feeds encoder distance, rate and IMU yaw back to the simulated hardware.
+The intake carries one piece. The launcher adds forward speed to the robot's velocity and applies gravity until landing.
+The model omits field collisions, scoring, air resistance and mechanism animation.
+
+The initial [3D Field](https://github.com/Mechanical-Advantage/AdvantageScope/blob/v27.0.0-beta-1/docs/docs/tab-reference/3d-field/index.md)
+layout uses **Center/Red** coordinates and low-power rendering. Existing saved viewer preferences take precedence.
+
+| NetworkTables topic | Type | Model |
+| --- | --- | --- |
+| `/Practice/Robot` | `Pose3d` | 2026 KitBot |
+| `/Practice/Fuel` | `Pose3d[]` | Fuel |
+
+Other Java projects can use `./gradlew run` from their own root with matching GradleRIO and desktop dependencies.
+Use the [2027 migration guide](https://docs.wpilib.org/en/2027/docs/software/vscode-overview/importing-last-years-robot-code.html) for older projects.
+Publish poses from your project or map existing pose topics in AdvantageScope.
+Each drivetrain needs its own physics parameters and sensor connections.
+
+## Limits and updates
+
+The beta uses the Sim GUI's built-in controls. The official FIRST Driver Station is deferred.
+The browser mirror covers driver inputs and selected DIO, PWM, analog and quadrature encoder values.
+The Timing window operates on the browser HAL. It cannot pause or step the JVM.
+The 2026 binary bridge, vendor matrix and native screenshot comparisons do not qualify the beta.
+
+The [weekly workflow](../.github/workflows/beta-updates.yaml) checks releases each Monday at 09:17 UTC.
+It verifies the VSIX's GradleRIO version and opens a draft PR when compatible pins change.
+Review the build result in the PR. The workflow does not publish images or update running workspaces.
+Enable GitHub Actions permission to create pull requests in the repository.
+The [viewer beta](https://github.com/Mechanical-Advantage/AdvantageScope/blob/v27.0.0-beta-1/src/main/betaConfig.ts)
+has a January 9, 2027 expiration date. Check for a replacement before deployment.
+
+## Local verification
+
+The Linux amd64 image ran under emulation on Apple silicon. The browser test
+used headless Chromium with software WebGL and a proxy that strips the app prefix.
+Two successive image tests passed. The final run verified:
+
+- The workspace startup script ran twice. The copied Java project built and ran offline.
+- The browser opened the HAL socket and both tools connected to NetworkTables.
+- The 3D viewer downloaded the field, KitBot and Fuel meshes. The autonomous routine
+  drove about 1.2 meters and moved the first piece past the two-meter mark.
+- Keyboard input drove forward. A simulated gamepad drove backward.
+  The GUI saved its joystick assignment and window layout.
+
+AdvantageScope reconnected after a one-second NT4 timeout during startup.
+Some robot ticks exceeded 20 ms under emulation. These runs establish functional
+behavior only. Live Coder, code-server extension activation, physical controllers,
+native amd64 performance, Chromebooks and third-party projects remain unverified.

@@ -103,3 +103,14 @@ their published `vendordeps` JSON descriptors (CTRE Phoenix 6, REVLib,
 Studica, PhotonLib). The libraries are downloaded from the vendors' Maven
 repositories at build time under each vendor's own licence; none is
 redistributed here.
+
+## 2027 beta additions
+
+The beta image includes [AdvantageScope Lite](https://github.com/Mechanical-Advantage/AdvantageScope)
+and the assets in its IPK. The build adapts the NT4 URLs, content security
+policy and first-run layout. The upstream `LICENSE` and `ThirdPartyLicenses.txt`
+ship in `/opt/wpilib-websim/web/scope/`.
+
+The beta Sim GUI links SDL3. Its license ships with the WASM bundle in
+`THIRD-PARTY-NOTICES.txt`. The practice project includes the WPILib license
+from the VS Code extension template.

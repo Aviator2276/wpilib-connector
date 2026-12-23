@@ -1,5 +1,9 @@
 # WPILib Simulator for Coder (web)
 
+**2027 Java beta:** See [Building and running the beta](docs/BETA.md) for the
+separate workspace image, browser Sim GUI and AdvantageScope practice robot.
+The instructions below cover the 2026 image.
+
 The WPILib Robot Simulation GUI in a browser tab, for FRC teams working in
 [Coder](https://coder.com) workspaces. One button on the dashboard; no VNC, no
 display, nothing to install on the student's computer.

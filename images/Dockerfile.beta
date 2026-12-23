@@ -1,0 +1,66 @@
+FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd AS tools
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    openjdk-25-jdk-headless libatomic1 ca-certificates curl unzip git python3 python3-venv binutils \
+    && rm -rf /var/lib/apt/lists/* && usermod -l coder -d /home/coder -m ubuntu && groupmod -n coder ubuntu
+ENV JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64
+COPY wasm/seasons/2027.env /opt/wpilib-websim/2027.env
+COPY images/beta/seed.sh /opt/wpilib-websim/
+RUN bash /opt/wpilib-websim/seed.sh
+COPY images/gradle/wpilib-websim.gradle /opt/wpilib-websim/gradle/wpilib-websim.gradle
+WORKDIR /opt/wpilib-seed/project
+RUN mkdir -p ../gradle/init.d && cp /opt/wpilib-websim/gradle/*.gradle ../gradle/init.d/ \
+    && chown -R coder:coder /opt/wpilib-seed
+USER coder
+RUN GRADLE_USER_HOME=/opt/wpilib-seed/gradle ./gradlew --no-daemon simulateExternalJava \
+    && grep -q 'Sim Websockets Server' build/sim/java.json
+
+FROM tools AS scope
+USER root
+COPY images/beta/scope.py images/beta/practice.js /opt/
+RUN . /opt/wpilib-websim/2027.env && \
+    curl -fsSL --retry 3 -o /tmp/scope.ipk "https://github.com/Mechanical-Advantage/AdvantageScope/releases/download/$SCOPE_VERSION/advantagescope-lite-$SCOPE_VERSION.ipk" \
+    && echo "$SCOPE_SHA256  /tmp/scope.ipk" | sha256sum -c - \
+    && ar p /tmp/scope.ipk data.tar.gz > /tmp/data.tar.gz \
+    && python3 -m tarfile -e /tmp/data.tar.gz /tmp \
+    && cd /tmp/usr/local/bin/advantagescope-lite && cp LICENSE ThirdPartyLicenses.txt static/ \
+    && cp /opt/practice.js static/ && python3 /opt/scope.py static "$SCOPE_VERSION" && mv static /scope
+
+FROM tools AS practice
+COPY --chown=coder:coder images/beta/kitbot/ ./
+RUN GRADLE_USER_HOME=/opt/wpilib-seed/gradle ./gradlew --no-daemon test
+
+FROM --platform=$BUILDPLATFORM emscripten/emsdk:4.0.15 AS sdk-amd64
+FROM --platform=$BUILDPLATFORM emscripten/emsdk:4.0.15-arm64 AS sdk-arm64
+FROM sdk-${BUILDARCH} AS wasm
+COPY wasm/ /src/wasm/
+RUN --mount=type=cache,target=/cache,id=websim-2027,sharing=locked \
+    WEBSIM_CACHE=/cache WEBSIM_DIST=/dist bash /src/wasm/build.sh 2027
+
+FROM --platform=$BUILDPLATFORM oven/bun:1 AS web
+WORKDIR /src
+COPY web/ ./
+RUN bun install --frozen-lockfile && bun run test && bun run build
+
+FROM practice AS workspace
+USER root
+WORKDIR /opt/wpilib-websim
+COPY daemon/ /tmp/daemon/
+COPY --chmod=755 images/beta/wpilib-practice /usr/local/bin/wpilib-practice
+RUN python3 -m venv venv && venv/bin/pip install --no-cache-dir /tmp/daemon \
+    && venv/bin/websimd --help >/dev/null && rm -rf /tmp/daemon \
+    && rm -rf /opt/wpilib-seed/project/build /opt/wpilib-seed/project/.gradle \
+    && mkdir -p /etc/skel/.gradle/init.d \
+    && cp gradle/*.gradle /etc/skel/.gradle/init.d/ \
+    && mkdir -p /home/coder/.gradle/init.d \
+    && cp gradle/*.gradle /home/coder/.gradle/init.d/ \
+    && cp -r /opt/wpilib-seed/gradle/permwrapper /home/coder/.gradle/ \
+    && chown -R coder:coder /home/coder/.gradle \
+    && chown -R root:root /opt/wpilib-seed && chmod -R a+rX /opt/wpilib-seed
+ENV GRADLE_RO_DEP_CACHE=/opt/wpilib-seed/gradle/caches
+COPY --from=web /src/dist/ web/
+COPY --from=scope /scope/ web/scope/
+COPY --from=wasm /dist/ wasm/
+COPY LICENSE THIRD-PARTY-NOTICES.md ./
+USER coder
+WORKDIR /home/coder

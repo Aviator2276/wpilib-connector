@@ -19,7 +19,9 @@ module "wpilib_sim" {
 }
 ```
 
-`./gradlew simulateJava` and the WPILib VS Code extension's **Simulate Robot Code** then feed the web GUI with no change to the robot project: the module installs a Gradle init script that turns the native GUI extension off and the web simulator's extensions on.
+Run `./gradlew simulateJava` in the 2026 workspace or `./gradlew run` in the [2027 Java beta](../../../../docs/BETA.md).
+The module installs a Gradle init script that selects the web simulation extensions.
+The beta image also includes `wpilib-practice` and AdvantageScope Lite.
 
 ## Requirements
 

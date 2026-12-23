@@ -1,5 +1,9 @@
 # Architecture
 
+The [2027 Java beta](BETA.md) uses SDL3, the stock HAL WebSocket server and a
+separate image. Its browser entry point is `wasm/beta/main.cpp`.
+The sections below describe the 2026 build.
+
 ## The idea
 
 The desktop Sim GUI is a HAL extension: it lives inside the robot process and
@@ -178,7 +182,7 @@ Bundles live side by side under `/wasm/<version>/`, and the daemon picks one
 from the running project's GradleRIO version, so one image can serve several
 seasons.
 
-For 2027: wpigui moves from GLFW to SDL3, so the wpigui patch and platform
-file are rewritten rather than ported; the plugin id and Maven groups move to
-`org.wpilib` (the init script already matches both ids). No 2027 patch set
-exists yet.
+The 2027 build uses `wasm/beta/prepare.py` and `wasm/beta.cmake` for SDL3,
+the browser event loop and the new ntcore interfaces. GradleRIO and WPILib
+Maven groups use `org.wpilib`. The beta build verifies the allwpilib commit
+and uses the project template from the pinned VSIX.

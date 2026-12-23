@@ -46,6 +46,11 @@ function(websim_glob out)
   set(${out} ${result} PARENT_SCOPE)
 endfunction()
 
+if(WPILIB_VERSION MATCHES "^2027\\.")
+  include(beta.cmake)
+  return()
+endif()
+
 # Dear ImGui, ImPlot, fonts, stb_image and the GLFW + OpenGL3 backends
 file(GLOB IMGUI_SRC CONFIGURE_DEPENDS
   "${IM}/imgui/cpp/*.cpp"

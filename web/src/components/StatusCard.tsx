@@ -76,7 +76,7 @@ export function StatusCard({
             your robot project:
           </p>
           <pre className="my-3 overflow-x-auto rounded bg-black/40 px-3 py-2 font-mono text-[13px]">
-            ./gradlew simulateJava
+            ./gradlew {status.config.bundles[0]?.startsWith("2027.") ? "run" : "simulateJava"}
           </pre>
           <p className="text-glass-muted">
             Robot projects live in <code className="font-mono">{status.config.projectsDir}</code>.
@@ -86,7 +86,7 @@ export function StatusCard({
       )}
       <ul className="mt-3 border-t border-white/10 pt-3">
         <Row ok={running} waiting={false}>
-          Robot program{running && status.sim.project ? ` — ${status.sim.project}` : ""}
+          Robot program{running && status.sim.project ? `: ${status.sim.project}` : ""}
         </Row>
         <Row ok={status.nt.up} waiting={running}>
           NetworkTables

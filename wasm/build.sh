@@ -22,7 +22,6 @@ SEASON="${1:-2026}"
 ENV_FILE="$HERE/seasons/$SEASON.env"
 PATCH_DIR="$HERE/patches/$SEASON"
 [ -f "$ENV_FILE" ] || { echo "unknown season '$SEASON' (no $ENV_FILE)" >&2; exit 1; }
-[ -d "$PATCH_DIR" ] || { echo "no patch set at $PATCH_DIR" >&2; exit 1; }
 # shellcheck disable=SC1090
 source "$ENV_FILE"
 
@@ -55,22 +54,30 @@ if [ ! -d "$SRC/.git" ]; then
 fi
 git -C "$SRC" reset --quiet --hard "$ALLWPILIB_TAG"
 git -C "$SRC" clean --quiet -fdx
+if [[ -n "${ALLWPILIB_COMMIT:-}" ]]; then
+  test "$(git -C "$SRC" rev-parse HEAD)" = "$ALLWPILIB_COMMIT"
+fi
 
 # --- 2. patch set ----------------------------------------------------------
 echo "==> applying patches/$SEASON"
-shopt -s nullglob
-for p in "$PATCH_DIR"/*.patch; do
-  git -C "$SRC" apply --check "$p" || { echo "patch does not apply: $(basename "$p")" >&2; exit 1; }
-  git -C "$SRC" apply "$p"
-  echo "    $(basename "$p")"
-done
-while IFS= read -r line; do
-  line="${line%%#*}"; line="$(echo "$line" | xargs)"
-  [ -n "$line" ] || continue
-  [ -e "$SRC/$line" ] || { echo "remove.txt: $line no longer exists upstream" >&2; exit 1; }
-  rm -rf "${SRC:?}/$line"
-done < "$PATCH_DIR/remove.txt"
-cp -R "$PATCH_DIR/overlay/." "$SRC/"
+if [[ "$SEASON" == 2027 ]]; then
+  python3 "$HERE/beta/prepare.py" "$SRC"
+else
+  [ -d "$PATCH_DIR" ] || { echo "no patch set at $PATCH_DIR" >&2; exit 1; }
+  shopt -s nullglob
+  for p in "$PATCH_DIR"/*.patch; do
+    git -C "$SRC" apply --check "$p" || { echo "patch does not apply: $(basename "$p")" >&2; exit 1; }
+    git -C "$SRC" apply "$p"
+    echo "    $(basename "$p")"
+  done
+  while IFS= read -r line; do
+    line="${line%%#*}"; line="$(echo "$line" | xargs)"
+    [ -n "$line" ] || continue
+    [ -e "$SRC/$line" ] || { echo "remove.txt: $line no longer exists upstream" >&2; exit 1; }
+    rm -rf "${SRC:?}/$line"
+  done < "$PATCH_DIR/remove.txt"
+  cp -R "$PATCH_DIR/overlay/." "$SRC/"
+fi
 
 # --- 3. compile --------------------------------------------------------------
 echo "==> compiling ($JOBS jobs)"
@@ -83,11 +90,15 @@ cmake --build "$BUILD" -j "$JOBS"
 rm -rf "$OUT"; mkdir -p "$OUT/fields"
 cp "$BUILD/simgui.js" "$BUILD/simgui.wasm" "$OUT/"
 
-# Built-in field images are served, not embedded (9.7 MB of resources).
-FIELDS="$SRC/fieldImages/src/main/native/resources/edu/wpi/first/fields"
-cp "$FIELDS"/* "$OUT/fields/"
-python3 "$HERE/tools/fields_index.py" "$SRC/fieldImages/src/main/native/cpp/fields.cpp" \
-  "$OUT/fields" > "$OUT/fields/index.json"
+if [[ "$SEASON" == 2027 ]]; then
+  # The beta uses the upstream embedded field registry.
+  echo '[]' > "$OUT/fields/index.json"
+else
+  FIELDS="$SRC/fieldImages/src/main/native/resources/edu/wpi/first/fields"
+  cp "$FIELDS"/* "$OUT/fields/"
+  python3 "$HERE/tools/fields_index.py" "$SRC/fieldImages/src/main/native/cpp/fields.cpp" \
+    "$OUT/fields" > "$OUT/fields/index.json"
+fi
 
 # Licences for everything compiled into the module travel with it.
 python3 "$HERE/tools/collect_licenses.py" "$SRC" > "$OUT/THIRD-PARTY-NOTICES.txt"

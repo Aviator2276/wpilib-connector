@@ -8,12 +8,42 @@ import { StatusPill } from "../components/StatusPill";
 import { startSimGui, useGui } from "../lib/simgui";
 import { useStatus } from "../lib/status";
 import { useUi } from "../lib/ui";
+import { api } from "../lib/base";
 
 // How long to wait for the HAL link before starting the GUI with
 // NetworkTables only (a project can opt out of the HAL extension).
 const HAL_WAIT_MS = 4000;
 
 export const Route = createRootRoute({ component: Root });
+
+function ScopePane({ visible }: { visible: boolean }) {
+  const host = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1);
+  useEffect(() => {
+    // Lite switches to a size warning below 800 by 400 CSS pixels.
+    const observer = new ResizeObserver(([entry]) => {
+      if (!entry) return;
+      const { width, height } = entry.contentRect;
+      if (width && height) setScale(Math.min(1, width / 810, height / 410));
+    });
+    observer.observe(host.current!);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div ref={host} hidden={!visible} className="h-full w-1/2 overflow-hidden border-l border-slate-600">
+      <iframe
+        title="AdvantageScope Lite"
+        src={api("scope/")}
+        style={{
+          width: `${100 / scale}%`,
+          height: `${100 / scale}%`,
+          transform: `scale(${scale})`,
+          transformOrigin: "top left",
+        }}
+      />
+    </div>
+  );
+}
 
 function Root() {
   const state = useStatus();
@@ -22,6 +52,13 @@ function Root() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { status } = state;
   const running = status?.sim.running ?? false;
+  const [scope, setScope] = useState(true);
+  const [available, setAvailable] = useState(false);
+  useEffect(() => {
+    fetch(api("scope/index.html"), { method: "HEAD" })
+      .then((r) => setAvailable(r.ok))
+      .catch(() => setAvailable(false));
+  }, []);
 
   // HAL_WAIT_MS after the robot program appears, stop waiting for the HAL.
   const [halWaitOver, setHalWaitOver] = useState(false);
@@ -55,30 +92,40 @@ function Root() {
   const ended = started && !running;
 
   return (
-    <div className="flex h-full w-full">
-      <main className="relative h-full min-w-0 flex-1">
-        {/* The Sim GUI. Nothing wraps or restyles it; the module sizes the
-            canvas to this host element. */}
-        <div id="simgui-host" className="absolute inset-0">
-          <canvas
-            id="simgui-canvas"
-            ref={canvasRef}
-            tabIndex={0}
-            aria-label="WPILib Robot Simulation GUI"
-            onContextMenu={(e) => e.preventDefault()}
-          />
-        </div>
-        {showCard && (
-          <StatusCard state={state} loading={gui.phase === "loading"} error={gui.error} />
-        )}
-        {ended && <EndedOverlay />}
-        {started && status && <StatusPill status={status} />}
-        <Outlet />
-      </main>
-      {ui.drawerOpen && started && status && (
-        <CameraDrawer cameras={status.cameras} width={ui.drawerWidth} />
+    <div className="flex h-full w-full flex-col">
+      {available && (
+        <nav className="flex items-center gap-4 bg-slate-900 px-4 py-2 text-sm text-white">
+          <strong className="mr-auto">WPILib Simulator</strong>
+          <button type="button" aria-expanded={scope} onClick={() => setScope(!scope)}>
+            {scope ? "Hide" : "Show"} AdvantageScope
+          </button>
+          <a href={api("scope/")} target="_blank" rel="noreferrer">Open in new tab</a>
+        </nav>
       )}
-      {gui.dialog && <FilePicker key={gui.dialog.id} request={gui.dialog} />}
+      <div className="flex min-h-0 flex-1">
+        <main className="relative h-full min-w-0 flex-1">
+          <div id="simgui-host" className="absolute inset-0">
+            <canvas
+              id="simgui-canvas"
+              ref={canvasRef}
+              tabIndex={0}
+              aria-label="WPILib Robot Simulation GUI"
+              onContextMenu={(e) => e.preventDefault()}
+            />
+          </div>
+          {showCard && (
+            <StatusCard state={state} loading={gui.phase === "loading"} error={gui.error} />
+          )}
+          {ended && <EndedOverlay />}
+          {started && status && <StatusPill status={status} />}
+          <Outlet />
+        </main>
+        {available && <ScopePane visible={scope} />}
+        {ui.drawerOpen && started && status && (
+          <CameraDrawer cameras={status.cameras} width={ui.drawerWidth} />
+        )}
+        {gui.dialog && <FilePicker key={gui.dialog.id} request={gui.dialog} />}
+      </div>
     </div>
   );
 }

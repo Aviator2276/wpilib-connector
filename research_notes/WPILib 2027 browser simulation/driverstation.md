@@ -1,0 +1,72 @@
+# FIRST Driver Station and browser simulation, 22 December 2026
+
+## Can we preinstall the official application?
+
+### Takeaway
+Keep the official DS out of the published Coder image pending permission. FIRST ships a Linux amd64 application, but the public repository gives no clear redistribution grant for an image. [Installation warning](https://github.com/wpilibsuite/FirstDriverStation-Public#installing) · [WPILib announcement](https://wpilib.org/blog/the-2027-first-driver-station)
+
+### Cited Findings
+- WPILib calls the application closed source for safety reasons. The public repository covers releases, documentation, translations and issues. Its README prohibits uploading installers to public package repositories without FIRST or WPILib permission. It calls the Linux downloads archives. [Announcement](https://wpilib.org/blog/the-2027-first-driver-station) · [Repository](https://github.com/wpilibsuite/FirstDriverStation-Public)
+- The first 2027 beta shipped December 19. Pair DS `2027.1.0-beta` with WPILib `2027.1-1.0-beta`. The matching Systemcore image for hardware is `2027.1.0-beta`. The application uses .NET 11 and Avalonia 12.2.2. Assets cover Windows x64 and ARM64, macOS 15 or newer, and Linux x64 and ARM64. [DS release](https://github.com/wpilibsuite/FirstDriverStation-Public/releases/tag/v2027.1.0-beta) · [WPILib release](https://github.com/wpilibsuite/allwpilib/releases/tag/v2027.1-1.0-beta)
+- [Linux x64 archive](https://github.com/wpilibsuite/FirstDriverStation-Public/releases/download/v2027.1.0-beta/FirstDriverStation-linux-x64-2027.1.0-beta.tar.gz) is 68,345,610 bytes. GitHub reports SHA-256 `9a0587665de930e7a3f9988f5979d5f8428dae6157b6d3568afbd5fd08a7e9a6`. [Release metadata](https://api.github.com/repos/wpilibsuite/FirstDriverStation-Public/releases/tags/v2027.1.0-beta)
+- A maintainer specifies Ubuntu 26.04 and glibc 2.41 minimum for the tools and simulation. An older host failed loading `libMrcLib.so` even though Sim GUI loaded. The official Linux package list is still a TODO. An alpha 8 report identifies libinput, libudev, libusb and Avahi dependencies. [Maintainer and loader log](https://github.com/wpilibsuite/FirstDriverStation-Public/issues/103) · [Installation guide](https://frcdocs.readthedocs.io/en/latest/docs/zero-to-robot/step-2/first-driver-station-installation.html) · [Dependency report](https://github.com/wpilibsuite/FirstDriverStation-Public/issues/102)
+
+### Inferences
+- Ask FIRST or WPILib about public OCI redistribution and private managed preinstallation separately. Direct users to the official asset for optional local installations. The README warning does not settle either image scenario. [README](https://github.com/wpilibsuite/FirstDriverStation-Public#installing)
+
+### Gaps
+- Neither local Docker context could reach a daemon. No binary was executed. Archive contents, bundled terms, digest and runtime dependencies were not independently checked. No permission for a private image was established.
+
+## Can the browser operate the official DS or use its socket?
+
+### Takeaway
+Use the integrated Sim GUI DS and HAL simulation inputs for Coder. The official application exposes local status and utilities. Maintainers declined requests for web control and virtual joystick injection. [Control](https://github.com/wpilibsuite/FirstDriverStation-Public/issues/98) · [Joysticks](https://github.com/wpilibsuite/FirstDriverStation-Public/issues/99) · [Sim GUI](https://docs.wpilib.org/en/2027/docs/software/wpilib-tools/robot-simulation/simulation-gui.html)
+
+### Cited Findings
+- The localhost web server offers logs at `/logfiles`, AdvantageScope at `/ascope` and settings at `/overrides.html`. HTTP `:6768/ip`, WebSocket `:6768/ipws` and TCP `:6770` report robot IP, FMS control and dock height. The dashboard interface documents no enable or drive commands. [Web server](https://github.com/wpilibsuite/FirstDriverStation-Public/blob/main/docs/Webpage.md) · [Settings](https://github.com/wpilibsuite/FirstDriverStation-Public/blob/main/docs/Settings.md) · [Dashboard interface](https://github.com/wpilibsuite/FirstDriverStation-Public/blob/main/docs/DashboardInterface.md)
+- The robot protocol is closed. A maintainer describes the DS NetworkTables view as read-only. Upstream directs simulation clients to HALSIM. [Protocol discussion](https://github.com/wpilibsuite/FirstDriverStation-Public/issues/27) · [Test DS request](https://github.com/wpilibsuite/FirstDriverStation-Public/issues/101)
+- For native “Use Real DS”, the simulator announces itself to localhost over UDP 1135 every 250 ms. This is discovery. The maintainer says remote simulation is unsupported. The reporter got both programs working together in the same Linux environment. [Connection discussion](https://github.com/wpilibsuite/FirstDriverStation-Public/issues/103)
+- The alpha 6 no-op note is historical. Beta `halsim_ds_socket` checks the MRC API version, initializes a simulated system server and selects the MRC DS backend. It copies control data, game data, joysticks, touchpads and descriptors into HALSIM, then signals new data. [Changelog](https://docs.wpilib.org/en/latest/docs/yearly-overview/yearly-changelog.html) · [Tagged socket source](https://github.com/wpilibsuite/allwpilib/blob/v2027.1-1.0-beta/simulation/halsim_ds_socket/src/main/native/cpp/main.cpp)
+- The socket extension registers `ds_socket` with an atomic flag initialized true. Both WebSocket providers ignore incoming writes when that flag is true. The tagged socket file never clears it. [Socket](https://github.com/wpilibsuite/allwpilib/blob/v2027.1-1.0-beta/simulation/halsim_ds_socket/src/main/native/cpp/main.cpp) · [DS provider](https://github.com/wpilibsuite/allwpilib/blob/v2027.1-1.0-beta/simulation/halsim_ws_core/src/main/native/cpp/WSProvider_DriverStation.cpp) · [Joystick provider](https://github.com/wpilibsuite/allwpilib/blob/v2027.1-1.0-beta/simulation/halsim_ws_core/src/main/native/cpp/WSProvider_Joystick.cpp)
+
+### Inferences
+- Omit `halsim_ds_socket` entirely in browser control mode. Give the simulator one input owner. Reserve the socket for a separate native profile with both processes in one isolated network namespace. Forwarding the dashboard endpoint cannot provide DS control. [Socket source](https://github.com/wpilibsuite/allwpilib/blob/v2027.1-1.0-beta/simulation/halsim_ds_socket/src/main/native/cpp/main.cpp) · [Dashboard interface](https://github.com/wpilibsuite/FirstDriverStation-Public/blob/main/docs/DashboardInterface.md)
+
+### Gaps
+- No official browser build or supported remote DS transport surfaced. The native success report predates this beta. No Coder connection was tested.
+
+## What input and feedback can a browser reproduce?
+
+### Takeaway
+The tagged HAL WebSocket providers cover basic driving and mode selection. Full controller metadata, touchpads and trigger feedback require additional HAL integration. [HAL API](https://github.com/wpilibsuite/allwpilib/blob/v2027.1-1.0-beta/hal/src/main/native/include/wpi/hal/simulation/DriverStationData.h) · [Joystick provider](https://github.com/wpilibsuite/allwpilib/blob/v2027.1-1.0-beta/simulation/halsim_ws_core/src/main/native/cpp/WSProvider_Joystick.cpp)
+
+### Cited Findings
+- The DS provider accepts `>enabled`, `>robotMode`, `>opMode`, `>estop`, `>fms`, `>ds`, `>station`, `>match_time` and `>game_data`. It publishes `<opModes`. Keep the 64-bit op mode ID as a decimal string. Send joystick data first. Presence of `>new_data` signals the robot, even if its value is false. [DS provider](https://github.com/wpilibsuite/allwpilib/blob/v2027.1-1.0-beta/simulation/halsim_ws_core/src/main/native/cpp/WSProvider_DriverStation.cpp)
+- Robot modes are unknown 0, autonomous 1, teleoperated 2 and utility 3. Six slots support up to 12 axes, 64 buttons and eight POVs each. POV uses bit flags: centered 0, up 1, right 2, down 4, left 8. Combine adjacent directions for diagonals. Button array index zero maps to bit zero. [HAL types](https://github.com/wpilibsuite/allwpilib/blob/v2027.1-1.0-beta/hal/src/main/native/include/wpi/hal/DriverStationTypes.h) · [Joystick provider](https://github.com/wpilibsuite/allwpilib/blob/v2027.1-1.0-beta/simulation/halsim_ws_core/src/main/native/cpp/WSProvider_Joystick.cpp)
+- WebSocket writes cover `>axes`, `>buttons` and `>povs`. Availability follows array length. There are no descriptor or touchpad setters in this provider. On new data it publishes `<leds`, `<rumble_left` and `<rumble_right`. It reads both trigger rumble values but omits them from JSON. Its button readback loop uses a zero-initialized structure without calling `HALSIM_GetJoystickButtons`. Echoed buttons may therefore be empty even after a successful write. [Tagged provider](https://github.com/wpilibsuite/allwpilib/blob/v2027.1-1.0-beta/simulation/halsim_ws_core/src/main/native/cpp/WSProvider_Joystick.cpp)
+- Native Sim GUI maps recognized controllers and supports dragging Keyboard 0 into a slot. DS settings configure keys and axes. The native DS uses SDL. Its matrix covers wired devices only. Identical controllers without unique IDs can swap locked slots. Xbox rumble is listed as spotty. [Sim GUI](https://docs.wpilib.org/en/2027/docs/software/wpilib-tools/robot-simulation/simulation-gui.html) · [Matrix](https://github.com/wpilibsuite/FirstDriverStation-Public/blob/main/docs/GamepadSupportMatrix.md) · [Slot locking](https://github.com/wpilibsuite/FirstDriverStation-Public/blob/main/docs/GamepadLocking.md)
+- Browser gamepad visibility depends on user interaction and permissions policy. `playEffect()` has limited browser support. Dual and trigger rumble depend on hardware. [Gamepad specification](https://www.w3.org/TR/gamepad/) · [Polling](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/getGamepads) · [Haptics](https://developer.mozilla.org/en-US/docs/Web/API/GamepadHapticActuator/playEffect)
+
+### Inferences
+- Use HTTPS and test Coder embedding permissions. Require slot confirmation after reconnect. Validate browser button, axis, trigger and hat mappings against robot observations. Test `isGamepad` and controller type explicitly. Use HAL callbacks for missing fields if needed. Treat vibration as optional. [HAL API](https://github.com/wpilibsuite/allwpilib/blob/v2027.1-1.0-beta/hal/src/main/native/include/wpi/hal/simulation/DriverStationData.h) · [Gamepad specification](https://www.w3.org/TR/gamepad/)
+
+### Gaps
+- Browser mapping parity, output scaling, LEDs and simultaneous rumble remain untested. A two-controller DualSense output failure was reported on alpha 8 on Windows and macOS. A maintainer anticipated a communications fix. This does not establish Linux beta behavior. [Issue 115](https://github.com/wpilibsuite/FirstDriverStation-Public/issues/115)
+
+## Is KasmVNC a safe fallback?
+
+### Takeaway
+Reuse `../wpilib` as a candidate for streaming native Sim GUI with keyboard controls. The official DS has a separate Linux keyboard requirement. A visible window alone does not establish that its backend works. [VNC deployment](https://github.com/Aviator2276/wpilib-coder/blob/main/docs/DEPLOYING.md#how-it-works-under-the-hood) · [Docker failure report](https://github.com/wpilibsuite/FirstDriverStation-Public/issues/100)
+
+### Cited Findings
+- The sibling deployment uses a loopback KasmVNC endpoint, basic authentication, a single X session without a window manager, Mesa software rendering and a 30 fps cap. Its JDK 17 and cache target 2026. It warns that shared network namespaces expose localhost to sibling workspaces and cause port collisions. [Deployment and security notes](https://github.com/Aviator2276/wpilib-coder/blob/main/docs/DEPLOYING.md#how-it-works-under-the-hood)
+- Linux DS expects input group access and `hidraw` access for controllers. An alpha 8 Docker test without a `/dev/input` keyboard reported `NoKeyboard`, no usable UI, no web server and no robot connection. Maintainers declined both relaxing this check and adding headless operation. [Linux instructions](https://github.com/wpilibsuite/FirstDriverStation-Public#linux) · [Keyboard](https://github.com/wpilibsuite/FirstDriverStation-Public/issues/100) · [Headless](https://github.com/wpilibsuite/FirstDriverStation-Public/issues/97)
+- Native shortcuts work in the background. Space E-stops while enabled. Enter disables. Backspace A-stops. The two bracket keys plus backslash enable. Holding Esc and I for one second resets E-stop. [Shortcut reference](https://github.com/wpilibsuite/FirstDriverStation-Public/blob/main/docs/KeyboardShortcuts.md)
+- Open reports describe continued enable after joystick removal or PC lock. These are reports, not confirmed beta guarantees. Browser background tabs can suspend animation callbacks and throttle timers. [Unplug](https://github.com/wpilibsuite/FirstDriverStation-Public/issues/105) · [Lock](https://github.com/wpilibsuite/FirstDriverStation-Public/issues/106) · [Page visibility](https://developer.mozilla.org/en-US/docs/Web/API/Page_Visibility_API)
+
+### Inferences
+- Retest the 2027 native Sim GUI on Ubuntu 26.04 amd64 with software rendering. Start with keyboard joysticks. VNC keyboard events do not establish libinput keyboard detection or browser gamepad forwarding. Avoid exposing host input devices to shared workspaces. [Keyboard report](https://github.com/wpilibsuite/FirstDriverStation-Public/issues/100) · [Sim GUI](https://docs.wpilib.org/en/2027/docs/software/wpilib-tools/robot-simulation/simulation-gui.html)
+- Restrict browser control to simulation. Isolate each network namespace and authenticate one controlling client. Start disabled. On blur, hide, unplug, disconnect or expired heartbeat, neutralize inputs, disable, signal new data and stop feedback. Enforce expiry beside the simulator even if the tab dies. Latch E-stop until explicit reset. Require deliberate re-enable. These are proposed safeguards. [Visibility](https://developer.mozilla.org/en-US/docs/Web/API/Page_Visibility_API) · [HAL simulation API](https://github.com/wpilibsuite/allwpilib/blob/v2027.1-1.0-beta/hal/src/main/native/include/wpi/hal/simulation/DriverStationData.h) · [Workspace networking](https://github.com/Aviator2276/wpilib-connector/blob/main/docs/DEPLOYING.md)
+
+### Gaps
+- No amd64 Docker smoke test, VNC focus test, controller forwarding test or disconnect timing measurement was possible. Verify robot-observed disable after a killed tab and a lost network. Check simultaneous workspace isolation before deployment.
