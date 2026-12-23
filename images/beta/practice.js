@@ -1,11 +1,68 @@
-// Set the initial layout once. Keep the viewer's own saved state on later visits.
+// The score shares the subscribed Robot prefix. Leave the full viewport to
+// ordinary projects, including the original wpilib-practice example.
+window.addEventListener("DOMContentLoaded", () => {
+  const frame = document.querySelector(".hub-frame");
+  if (!frame) return;
+  const strip = document.createElement("output");
+  strip.id = "practice-score";
+  strip.style.cssText = "position:absolute;inset:auto 0 0;height:24px;display:flex;" +
+    "align-items:center;justify-content:center;gap:20px;background:#20252b;color:#f1f5f9;" +
+    "font:500 13px system-ui;font-variant-numeric:tabular-nums";
+  const label = document.createElement("span");
+  label.textContent = "Fuel scored";
+  const total = document.createElement("strong");
+  total.style.color = "#ffcb54";
+  const hubs = document.createElement("span");
+  const reset = document.createElement("span");
+  reset.textContent = "Reset: Disable, then C + V";
+  reset.style.color = "#bdc9d5";
+  strip.append(label, total, hubs, reset);
+  let previous = "";
+  setInterval(() => {
+    const log = frame.contentWindow?.log;
+    const values = log?.getNumberArray("NT:/Practice/Robot/Score", Infinity, Infinity)?.values.at(-1);
+    if (values?.length !== 2) {
+      if (strip.isConnected) {
+        strip.remove();
+        frame.style.height = "";
+        previous = "";
+      }
+      return;
+    }
+    const [plus, minus] = values;
+    if (previous === `${plus}:${minus}`) return;
+    previous = `${plus}:${minus}`;
+    total.textContent = String(plus + minus);
+    hubs.textContent = `+X hub: ${plus}     −X hub: ${minus}`;
+    hubs.style.whiteSpace = "pre";
+    frame.style.height = "calc(100% - 24px)";
+    document.body.append(strip);
+  }, 200);
+});
+
+// Keep existing viewer preferences.
 (() => {
   const prefix = "AdvantageScopeLite/";
   const key = prefix + document.currentScript.dataset.version + "/state";
-  if (localStorage.getItem(key) !== null) return;
+  const component = { type: "component", logKey: "NT:/Practice/Components",
+    logType: "Pose3d[]", visible: true, options: {} };
+  const saved = localStorage.getItem(key);
+  if (saved !== null) {
+    // Migrate only the original two-source practice preset. Keep custom layouts.
+    let state;
+    try { state = JSON.parse(saved); } catch { return; }
+    const list = state?.tabs?.tabs?.[1]?.controller?.sources;
+    if (list?.length === 2 && list[0]?.logKey === "NT:/Practice/Robot" &&
+        list[0]?.options?.model === "2026 KitBot" && list[1]?.logKey === "NT:/Practice/Fuel") {
+      list.splice(1, 0, component);
+      localStorage.setItem(key, JSON.stringify(state));
+    }
+    return;
+  }
   const sources = [
     { type: "robot", logKey: "NT:/Practice/Robot", logType: "Pose3d",
       visible: true, options: { model: "2026 KitBot" } },
+    component,
     { type: "gamePiece", logKey: "NT:/Practice/Fuel", logType: "Pose3d[]",
       visible: true, options: { variant: "Fuel" } },
   ];

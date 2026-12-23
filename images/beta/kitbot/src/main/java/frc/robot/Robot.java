@@ -50,8 +50,8 @@ public final class Robot extends TimedRobot {
   public void teleopPeriodic() {
     forward = -driver.getRawAxis(1);
     turn = driver.getRawAxis(0);
-    collect = driver.getRawButton(1);
-    shoot = driver.getRawButton(2);
+    collect = driver.getRawButton(0);
+    shoot = driver.getRawButton(1);
   }
 
   @Override

@@ -17,7 +17,7 @@ RUN GRADLE_USER_HOME=/opt/wpilib-seed/gradle ./gradlew --no-daemon simulateExter
 
 FROM tools AS scope
 USER root
-COPY images/beta/scope.py images/beta/practice.js /opt/
+COPY images/beta/scope.py images/beta/kitbot_parts.py images/beta/practice.js /opt/
 RUN . /opt/wpilib-websim/2027.env && \
     curl -fsSL --retry 3 -o /tmp/scope.ipk "https://github.com/Mechanical-Advantage/AdvantageScope/releases/download/$SCOPE_VERSION/advantagescope-lite-$SCOPE_VERSION.ipk" \
     && echo "$SCOPE_SHA256  /tmp/scope.ipk" | sha256sum -c - \

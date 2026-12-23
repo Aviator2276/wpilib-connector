@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 import sys
+from kitbot_parts import split
 
 root = Path(sys.argv[1])
 version = sys.argv[2].removeprefix("v")
@@ -35,6 +36,7 @@ if policy.count(old_policy) != 2:
     sys.exit("Review AdvantageScope hub content security policy")
 page.write_text(policy.replace(old_policy, "connect-src 'self' blob:"))
 assets = root / "bundledAssets"
+split(assets / "Robot_2026FRCKitBotV2")
 for model in [
     "Field3d_2026FRCFieldV2/model.glb",
     "Field3d_2026FRCFieldV2/model_0.glb",

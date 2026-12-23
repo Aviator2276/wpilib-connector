@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 out=${1:?supply an absolute distribution directory}
-version=0.1.0-dev.1
+version=0.2.0-dev.1
 base="$out/maven/org/chargingcourses/ccmsim/$version/ccmsim-$version"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

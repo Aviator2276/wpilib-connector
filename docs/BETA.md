@@ -56,7 +56,7 @@ Edit `src/main/java/frc/robot/Robot.java` to change the autonomous routine or co
 2. In **System Joysticks**, drag **Keyboard 0** onto **Joystick[0]**. A connected gamepad can also occupy this slot.
 3. Select **Teleoperated**, then **Enable** in **Robot State**. Keep focus on the simulation canvas.
 4. Use **W/S** to drive, **A/D** to turn, **Z** to collect and **X** to launch.
-   The practice robot reads axes 1 and 0 and buttons 1 and 2.
+   The practice robot reads axes 1 and 0 and raw button indices 0 and 1.
 5. Select **Disable** before changing inputs. Select **Autonomous**, then **Enable** to run the programmed routine.
 
 See the [2027 Sim GUI instructions](https://docs.wpilib.org/en/2027/docs/software/wpilib-tools/robot-simulation/simulation-gui.html).
@@ -74,14 +74,15 @@ tabs, reloading both tools. Reopen **WPILib Simulator** from Coder to tile again
 
 For a device-driven exercise use `wpilib-ccmsim`, then run `./gradlew run` in
 `~/projects/ccmsim`. This separate [ccmsim sample](../ccmsim/README.md) reads
-PWM outputs. Hold X to spin up and press C while holding X to feed.
-The original practice project's X button still launches directly.
+PWM outputs. Hold Z to collect, X to spin up, then C while holding X to feed.
+Use V to eject. With the robot disabled, press C and V together to reset the field and score.
+Select Autonomous and Enable on a fresh field to watch the first shot score.
+To keep an existing project intact, create a new copy with `wpilib-ccmsim ~/projects/FieldPractice`.
 
-The example uses the 2026 practice field, KitBot and Fuel models with the 2027 software.
-The Java robot advances the drivetrain and pieces once per 20 ms simulation tick.
-The drivetrain feeds encoder distance, rate and IMU yaw back to the simulated hardware.
-The intake carries one piece. The launcher adds forward speed to the robot's velocity and applies gravity until landing.
-The model omits field collisions, scoring, air resistance and mechanism animation.
+Both projects use the 2026 practice field, KitBot and Fuel models with the 2027 software.
+The original `wpilib-practice` example still launches directly with X.
+Only `wpilib-ccmsim` includes field contacts, hub scoring, returning Fuel and animated mechanisms.
+Physics runs in the Java robot. The score counts both hubs throughout practice, independent of match phases.
 
 The initial [3D Field](https://github.com/Mechanical-Advantage/AdvantageScope/blob/v27.0.0-beta-1/docs/docs/tab-reference/3d-field/index.md)
 layout uses **Center/Red** coordinates and low-power rendering. Existing saved viewer preferences take precedence.
@@ -90,6 +91,8 @@ layout uses **Center/Red** coordinates and low-power rendering. Existing saved v
 | --- | --- | --- |
 | `/Practice/Robot` | `Pose3d` | 2026 KitBot |
 | `/Practice/Fuel` | `Pose3d[]` | Fuel |
+| `/Practice/Components` | `Pose3d[]` | ccmsim wheel and roller transforms |
+| `/Practice/Robot/Score` | `int[]` | ccmsim +X and −X hub totals |
 
 Other Java projects can use `./gradlew run` from their own root with matching GradleRIO and desktop dependencies.
 Use the [2027 migration guide](https://docs.wpilib.org/en/2027/docs/software/vscode-overview/importing-last-years-robot-code.html) for older projects.

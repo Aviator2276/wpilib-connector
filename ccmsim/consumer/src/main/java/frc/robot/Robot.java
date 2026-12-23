@@ -19,6 +19,7 @@ public final class Robot extends TimedRobot {
   private Bindings bindings;
   private Viewer viewer;
   private int autoTick;
+  private boolean resetHeld;
 
   public Robot() {
     if (!isSimulation()) throw new IllegalStateException("Use this demo in desktop simulation only");
@@ -66,8 +67,9 @@ public final class Robot extends TimedRobot {
 
   @Override public void teleopPeriodic() {
     var pad = DriverStation.getGenericHID(0);
-    devices.command(-pad.getRawAxis(1), pad.getRawAxis(0), pad.getRawButton(1),
-        pad.getRawButton(2), pad.getRawButton(3), pad.getRawButton(4));
+    // The 2027 beta backend masks 1L << button, starting at zero.
+    devices.command(-pad.getRawAxis(1), pad.getRawAxis(0), pad.getRawButton(0),
+        pad.getRawButton(1), pad.getRawButton(2), pad.getRawButton(3));
   }
 
   @Override public void autonomousStart() { autoTick = 0; }
@@ -82,9 +84,16 @@ public final class Robot extends TimedRobot {
     devices.command(0, 0, false, false, false, false);
   }
 
+  @Override public void disabledPeriodic() {
+    var pad = DriverStation.getGenericHID(0);
+    boolean reset = pad.getRawButton(2) && pad.getRawButton(3);
+    if (reset && !resetHeld && bindings != null) bindings.sim.reset();
+    resetHeld = reset;
+  }
+
   @Override public void simulationPeriodic() {
     var s = bindings.sim.step(bindings.sim.snapshot().tick() + 1, 0.02);
-    if (s.tick() % 2 == 0) viewer.publish(s);
+    viewer.publish(s);
   }
 
   @Override public void close() {

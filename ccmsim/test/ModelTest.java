@@ -30,7 +30,7 @@ public class ModelTest {
   Snapshot run(int n) {
     while (n-- > 0) {
       Snapshot s = sim.step(sim.snapshot().tick() + 1, 0.02);
-      assert s.pieces().size() == 3;
+      assert s.pieces().size() == 12;
     }
     return sim.snapshot();
   }
@@ -67,7 +67,9 @@ public class ModelTest {
         broken, s.tick(), s.motors().get(FEEDER).appliedVolts(), s.rollerRadSec(),
         piece.phase(), piece.x(), piece.z());
     assert piece.phase() == (broken ? Phase.HELD : Phase.LAUNCHED);
-    assert run(80).pieces().getFirst().phase() == (broken ? Phase.HELD : Phase.LOOSE);
+    var settled = run(160);
+    assert settled.pieces().getFirst().phase() == (broken ? Phase.HELD : Phase.LOOSE);
+    assert settled.score().positiveX() == (broken ? 0 : 1) : settled;
     return s;
   }
 
@@ -97,8 +99,8 @@ public class ModelTest {
     roller = 12;
     run(35);
     feeder = 12;
-    Snapshot moving = run(1);
-    assert moving.transfer() == Transfer.RELEASE;
+    Snapshot moving = run(6);
+    assert moving.pieces().getFirst().phase() == Phase.LAUNCHED;
     assert moving.pieces().getFirst().vx() > p.launchMps();
     enabled = false;
     double previousX = moving.drive().x();
@@ -131,7 +133,7 @@ public class ModelTest {
     assert run(10).pieces().getFirst().phase() == Phase.HELD;
     enabled = true;
     feeder = -12;
-    assert run(3).pieces().getFirst().phase() == Phase.EJECTED;
+    assert run(7).pieces().getFirst().phase() == Phase.EJECTED;
     reset();
     left = right = -0.5;
     assert run(20).drive().x() < 0;

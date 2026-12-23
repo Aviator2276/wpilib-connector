@@ -9,9 +9,11 @@ public final class Session implements AutoCloseable {
   public enum Role { LEFT, RIGHT, ROLLER, FEEDER }
   public enum Unit { DUTY, VOLTS }
   public enum Fault { REVERSE_RIGHT, MISSING_FEEDER, JAM, DROP_SPEED, FREEZE_LEFT, DISCONNECT }
-  public enum Phase { LOOSE, HELD, LAUNCHED, EJECTED }
+  public enum Phase { LOOSE, HELD, LAUNCHED, EJECTED, CAPTURED, SCORED }
+  public record Score(int positiveX, int negativeX) {}
+  public record Terrain(double height, double pitch) {}
   public enum Transfer { IDLE, PICKUP, STORED, PREPARING, READY, TOO_SLOW, JAMMED,
-                         DISABLED, RELEASE, EJECT, NO_FEEDER }
+                         DISABLED, FEEDING, RELEASE, EJECT, NO_FEEDER }
   public record Point(double x, double y) {
     public Point { finite("field x", x); finite("field y", y); }
   }
@@ -28,7 +30,7 @@ public final class Session implements AutoCloseable {
       positive("intake offset", intakeOffset);
       positive("pickup radius", radius);
       positive("release offset", exitOffset);
-      if (finite("release height", exitHeight) <= FLOOR)
+      if (finite("release height", exitHeight) <= Field.R)
         throw new IllegalArgumentException("release: set height above Fuel center");
       positive("launch speed", launchMps);
       positive("vertical speed", verticalMps);
@@ -39,8 +41,11 @@ public final class Session implements AutoCloseable {
 
     public static Profile demo() {
       return new Profile(new Drive.Config(0.6, 0.35, 0.15), new Point(0, 0), 0,
-          List.of(new Point(1, 0), new Point(1, 1), new Point(1, -1)), false,
-          0.45, 0.28, 0.25, 0.5, 3, 5, 10, 0.2, 90);
+          List.of(new Point(1, 0), new Point(1, 1), new Point(1, -1),
+              new Point(-1, 0), new Point(-1, 1), new Point(-1, -1),
+              new Point(0, 1.5), new Point(.18, 1.5), new Point(.09, 1.66),
+              new Point(0, -1.5), new Point(-.18, -1.5), new Point(-.09, -1.66)), false,
+          0.45, 0.20, 0.25, 0.5, 2.6, 6.2, 10, 0.2, 90);
     }
   }
 
@@ -56,7 +61,8 @@ public final class Session implements AutoCloseable {
   public record Measurement(double meters, double mps) {}
   public record Snapshot(long tick, double seconds, boolean enabled, Map<Role, Effort> motors,
                          State drive, double rollerRadSec, double feederRadSec,
-                         List<Piece> pieces, Transfer transfer, Map<Fault, Double> faults) {}
+                         List<Piece> pieces, Transfer transfer, Map<Fault, Double> faults,
+                         Score score, Terrain terrain, double rollerAngle, double feederAngle) {}
   public record Feedback(String channel, Consumer<Snapshot> writer) {
     public Feedback {
       validateChannel("feedback", channel);
@@ -69,7 +75,7 @@ public final class Session implements AutoCloseable {
       throw new IllegalArgumentException(role + ": supply family:bus:port");
   }
 
-  private static final double FLOOR = 0.075;
+  private Field field;
   private final Thread owner = Thread.currentThread();
   private final Profile profile;
   private final Map<Role, Motor> motors;
@@ -101,13 +107,11 @@ public final class Session implements AutoCloseable {
 
   private Snapshot initial() {
     var drive = new State(profile.start.x, profile.start.y, profile.yaw, 0, 0, 0, 0);
-    var pieces = new ArrayList<Piece>();
-    for (var p : profile.loose) pieces.add(loose(p.x, p.y));
-    if (profile.preload) pieces.add(atExit(drive, Phase.HELD, 0, 0));
+    field = new Field(profile, drive);
     var neutral = new EnumMap<Role, Effort>(Role.class);
     for (var r : Role.values()) neutral.put(r, new Effort(0, 0));
-    return new Snapshot(0, 0, false, Map.copyOf(neutral), drive, 0, 0, List.copyOf(pieces),
-                        Transfer.DISABLED, Map.of());
+    return new Snapshot(0, 0, false, Map.copyOf(neutral), drive, 0, 0, field.pieces(),
+                        Transfer.DISABLED, Map.of(), field.score(), Field.terrain(drive), 0, 0);
   }
 
   private void check() {
@@ -178,76 +182,35 @@ public final class Session implements AutoCloseable {
     try {
       boolean on = enabled.getAsBoolean();
       var inputs = sample(on);
-      State drive = advance(profile.drive, last.drive, inputs.get(Role.LEFT).appliedVolts,
-                            inputs.get(Role.RIGHT).appliedVolts, dt);
-      double spin = -Math.expm1(-dt / profile.spinSeconds);
+      int count = (int) Math.ceil(dt / .005);
+      double h = dt / count;
+      State drive = last.drive;
+      double spin = -Math.expm1(-h / profile.spinSeconds);
       double rollerV = inputs.get(Role.ROLLER).appliedVolts;
       double feederV = inputs.get(Role.FEEDER).appliedVolts;
-      double roller = last.rollerRadSec + (rollerV * profile.rollerRadPerSecPerVolt - last.rollerRadSec) * spin;
-      double feeder = last.feederRadSec + (feederV * profile.rollerRadPerSecPerVolt - last.feederRadSec) * spin;
-      var pieces = new ArrayList<>(last.pieces);
-      Transfer result = move(pieces, drive, dt, on, rollerV, feederV, roller, feeder);
+      double roller = last.rollerRadSec, feeder = last.feederRadSec;
+      double rollerAngle = last.rollerAngle, feederAngle = last.feederAngle;
+      Transfer result = Transfer.IDLE;
+      for (int i = 0; i < count; ++i) {
+        drive = Field.drive(profile.drive, drive, inputs.get(Role.LEFT).appliedVolts,
+                            inputs.get(Role.RIGHT).appliedVolts, h);
+        double dr = (rollerV * profile.rollerRadPerSecPerVolt - roller) * spin;
+        double df = (feederV * profile.rollerRadPerSecPerVolt - feeder) * spin;
+        rollerAngle += (roller + dr / 2) * h;
+        feederAngle += (feeder + df / 2) * h;
+        roller += dr;
+        feeder += df;
+        var event = field.step(drive, h, on, faults.containsKey(Fault.JAM),
+            faults.containsKey(Fault.MISSING_FEEDER), rollerV, feederV, roller, feeder);
+        if (result != Transfer.RELEASE && result != Transfer.EJECT) result = event;
+      }
       commit(new Snapshot(tick, last.seconds + dt, on, inputs, drive, roller, feeder,
-                          List.copyOf(pieces), result, Map.copyOf(faults)));
+                          field.pieces(), result, Map.copyOf(faults), field.score(),
+                          Field.terrain(drive), rollerAngle, feederAngle));
       return last;
     } finally {
       updating = false;
     }
-  }
-
-  private static Piece loose(double x, double y) {
-    return new Piece(Phase.LOOSE, x, y, FLOOR, 0, 0, 0);
-  }
-
-  private Piece atExit(State d, Phase phase, double horizontal, double vertical) {
-    double c = Math.cos(d.yaw()), s = Math.sin(d.yaw());
-    double v = (d.leftMps() + d.rightMps()) / 2 + horizontal;
-    double tangent = profile.exitOffset * (d.rightMps() - d.leftMps()) / profile.drive.trackMeters();
-    return new Piece(phase, d.x() + profile.exitOffset * c, d.y() + profile.exitOffset * s,
-        profile.exitHeight, v * c - tangent * s, v * s + tangent * c, vertical);
-  }
-
-  private Transfer move(List<Piece> pieces, State d, double dt, boolean on,
-                        double rollerV, double feederV, double roller, double feeder) {
-    int held = -1;
-    for (int i = 0; i < pieces.size(); i++) {
-      var p = pieces.get(i);
-      if (p.phase == Phase.HELD) {
-        held = i;
-        pieces.set(i, atExit(d, Phase.HELD, 0, 0));
-      } else if (p.phase != Phase.LOOSE) {
-        double z = p.z + dt * (p.vz - 4.905 * dt);
-        double x = p.x + dt * p.vx, y = p.y + dt * p.vy;
-        pieces.set(i, z <= FLOOR ? loose(x, y)
-            : new Piece(p.phase, x, y, z, p.vx, p.vy, p.vz - 9.81 * dt));
-      }
-    }
-    if (!on) return Transfer.DISABLED;
-    if (faults.containsKey(Fault.JAM)) return Transfer.JAMMED;
-    if (held < 0) {
-      if (rollerV < 0 && roller < -10 && feederV == 0) {
-        double x = d.x() + profile.intakeOffset * Math.cos(d.yaw());
-        double y = d.y() + profile.intakeOffset * Math.sin(d.yaw());
-        for (int i = 0; i < pieces.size(); i++) {
-          var p = pieces.get(i);
-          if (p.phase == Phase.LOOSE && Math.hypot(p.x - x, p.y - y) <= profile.radius) {
-            pieces.set(i, atExit(d, Phase.HELD, 0, 0));
-            return Transfer.PICKUP;
-          }
-        }
-      }
-      return Transfer.IDLE;
-    }
-    if (feederV < 0 && feeder < -10) {
-      pieces.set(held, atExit(d, Phase.EJECTED, 1, 0));
-      return Transfer.EJECT;
-    }
-    if (rollerV <= 0) return feederV > 0 ? Transfer.TOO_SLOW : Transfer.STORED;
-    if (roller < profile.readyRadPerSec) return feederV > 0 ? Transfer.TOO_SLOW : Transfer.PREPARING;
-    if (feederV <= 0) return faults.containsKey(Fault.MISSING_FEEDER) ? Transfer.NO_FEEDER : Transfer.READY;
-    if (feeder < 10) return Transfer.PREPARING;
-    pieces.set(held, atExit(d, Phase.LAUNCHED, profile.launchMps, profile.verticalMps));
-    return Transfer.RELEASE;
   }
 
   @Override public void close() {

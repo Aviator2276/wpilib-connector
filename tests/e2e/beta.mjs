@@ -89,6 +89,11 @@ try {
     console.log("Autonomous travel (m)", (await position()).value - before);
     await hub.waitForFunction(() => window.log?.getNumber("NT:/Practice/Fuel/0/translation/x", 0, Infinity)?.values.at(-1) > 2);
     if (demo) {
+      await page.waitForFunction(() =>
+        document.querySelector("iframe").contentDocument.querySelector("#practice-score strong")?.textContent === "1");
+      await hub.waitForFunction(() =>
+        window.log?.getNumber("NT:/Practice/Components/6/rotation/q/y", 0, Infinity)?.values.some(v => Math.abs(v) > .1));
+      console.log("Autonomous scored one Fuel and spun the launcher");
       await hub.waitForFunction(() => window.log?.getNumber("NT:/Practice/Fuel/0/translation/z", 0, Infinity)?.values.at(-1) < 0.1);
       await hub.waitForFunction(() => window.log?.getNumber("NT:/ccmsim/Rollers/Shared/Speed/length", 0, Infinity)?.values.length);
       assert.ok(Math.abs(await hub.evaluate(() =>
@@ -109,6 +114,24 @@ try {
     await click(44, 91);
     await click(38, 171);
     const teleop = (await position()).value;
+    if (demo) {
+      const volts = async (role, sign) => hub.waitForFunction(({role, sign}) =>
+        window.log?.getNumber(`NT:/ccmsim/${role}/appliedVolts`, 0, Infinity)?.values.at(-1) * sign > 2,
+        {role, sign});
+      await page.keyboard.down("z");
+      await volts("ROLLER", -1);
+      await page.keyboard.up("z");
+      await page.keyboard.down("x");
+      await volts("ROLLER", 1);
+      await page.keyboard.down("c");
+      await volts("FEEDER", 1);
+      await page.keyboard.up("c");
+      await page.keyboard.up("x");
+      await page.keyboard.down("v");
+      await volts("FEEDER", -1);
+      await page.keyboard.up("v");
+      console.log("Z/X/C/V produced intake, spin-up, feed and reverse device outputs");
+    }
     await page.keyboard.down("w");
     try {
       await hub.waitForFunction(({key, x}) => window.log?.getNumber(key, 0, Infinity)?.values.at(-1) > x + 0.2,
@@ -120,6 +143,13 @@ try {
     assert.ok(inputs.some(data => data[">axes"][1] < 0));
     console.log("Keyboard travel (m)", (await position()).value - teleop);
     if (demo) {
+      await page.keyboard.down("c");
+      await page.keyboard.down("v");
+      await page.waitForFunction(() =>
+        document.querySelector("iframe").contentDocument.querySelector("#practice-score strong")?.textContent === "0");
+      await page.keyboard.up("v");
+      await page.keyboard.up("c");
+      assert.ok(Math.abs((await position()).value) < .001);
       await click(38, 171);
       await page.keyboard.down("a");
       try {
@@ -160,6 +190,9 @@ try {
       window.log.getNumber("NT:/ccmsim/leftMeters", 0, Infinity).values.at(-1)) : (await position()).value;
     console.log("Simulated gamepad travel (m)", end - reverseMeters);
     console.log("3D downloads", [...models]);
+    for (let i = 0; i < 10; i++) {
+      assert.ok([...models].some(path => path.endsWith(`Robot_2026FRCKitBotV2/model_${i}.glb`)));
+    }
     for (const model of ["Field3d_2026FRCFieldV2/model.glb", "Field3d_2026FRCFieldV2/model_0.glb", "Robot_2026FRCKitBotV2/model.glb"]) {
       assert.ok([...models].some(path => path.endsWith(model)), model);
     }
