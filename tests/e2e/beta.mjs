@@ -87,7 +87,8 @@ try {
     await hub.waitForFunction(({key, x}) => window.log?.getNumber(key, 0, Infinity)?.values.at(-1) > x + 0.3,
       {key: xKey, x: before}, {timeout: 30000});
     console.log("Autonomous travel (m)", (await position()).value - before);
-    await hub.waitForFunction(() => window.log?.getNumber("NT:/Practice/Fuel/0/translation/x", 0, Infinity)?.values.at(-1) > 2);
+    // The chute can return the scored piece before Chromium paints the shot.
+    await hub.waitForFunction(() => window.log?.getNumber("NT:/Practice/Fuel/0/translation/x", 0, Infinity)?.values.some(x => x > 2));
     if (demo) {
       await page.waitForFunction(() =>
         document.querySelector("iframe").contentDocument.querySelector("#practice-score strong")?.textContent === "1");
@@ -143,6 +144,9 @@ try {
     assert.ok(inputs.some(data => data[">axes"][1] < 0));
     console.log("Keyboard travel (m)", (await position()).value - teleop);
     if (demo) {
+      // A chord already held on entry to disabled mode is intentionally ignored.
+      await hub.waitForFunction(() =>
+        window.log?.getBoolean("NT:/ccmsim/enabled", Infinity, Infinity)?.values.at(-1) === false);
       await page.keyboard.down("c");
       await page.keyboard.down("v");
       await page.waitForFunction(() =>
@@ -150,6 +154,28 @@ try {
       await page.keyboard.up("v");
       await page.keyboard.up("c");
       assert.ok(Math.abs((await position()).value) < .001);
+      const inventory = (count) => page.waitForFunction(count =>
+        document.querySelector("iframe").contentDocument.querySelector("#practice-score")
+          ?.textContent.includes(`Total ${count}`), count);
+      await page.keyboard.down("z");
+      await inventory(24);
+      await page.keyboard.up("z");
+      await page.keyboard.down("x");
+      await inventory(600);
+      await page.keyboard.up("x");
+      // Lite reads large arrays directly as packed Pose3d values (issue #477).
+      await hub.waitForFunction(() => {
+        const raw = window.log?.getRaw("NT:/Practice/Fuel", Infinity, Infinity)?.values.at(-1);
+        if (raw?.byteLength !== 600 * 56) return false;
+        const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
+        return view.getFloat64(599 * 56 + 16, true) === .075;
+      });
+      await page.keyboard.down("c");
+      await page.keyboard.down("v");
+      await inventory(12);
+      await page.keyboard.up("v");
+      await page.keyboard.up("c");
+      console.log("Disabled field controls: 12 → 24 → 600 → 12");
       await click(38, 171);
       await page.keyboard.down("a");
       try {

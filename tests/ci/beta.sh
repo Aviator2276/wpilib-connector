@@ -20,6 +20,8 @@ start_module() {
     -e 's/"\${INJECT_GRADLE}"/"true"/' -e 's|"\${PROJECTS_DIR}"|"$HOME/projects"|' \
     "$root/registry/aviator2277/modules/wpilib-sim/run.sh" |
     docker exec -i "$name" bash -ec 'cat > /tmp/run.sh; bash /tmp/run.sh; bash /tmp/run.sh'
+  docker exec "$name" jq -e '.["[java]"]["editor.defaultFormatter"] == "chargingcourses.prettier-java"' \
+    /home/coder/.local/share/code-server/Machine/settings.json
 }
 
 browser_test() {

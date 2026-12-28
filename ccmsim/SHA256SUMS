@@ -1,4 +1,4 @@
-faad846ccc739c211a65890a4829645e29dd0c78aaac1d921eb08e3e4b000845  ccmsim.gradle
-99728dc585db84c1e042f037d67219229bb3e3242f57435f1291e4146fef315a  ccmsim.json
-1ca1a2feba5fc38e00648cd1f8c80b4f1d46f45056837b5bb08ad2bc54d018b3  maven/org/chargingcourses/ccmsim/0.2.0-dev.1/ccmsim-0.2.0-dev.1.jar
-61f64fbdf37f8cde2438170668ea67b6fc372517b09767bcf519402bb76cb3a7  maven/org/chargingcourses/ccmsim/0.2.0-dev.1/ccmsim-0.2.0-dev.1.pom
+648486057e1d5f49603f1a11c7cec1e05381b00da20433423ee1baf41c639560  ccmsim.gradle
+d696155314a0f0709fa1b51d3d299b7b49c4d39acdb091b928a4c4eaf0b5ac36  ccmsim.json
+d3530362b05aba65e82ca40ae88ea6a86a4b4a4127c15f2c53717698528fbcd3  maven/org/chargingcourses/ccmsim/0.3.0-dev.1/ccmsim-0.3.0-dev.1.jar
+5c35c0834de3b0a2b39b982a8e66785c554bb44871220d078110bc7062c9646f  maven/org/chargingcourses/ccmsim/0.3.0-dev.1/ccmsim-0.3.0-dev.1.pom

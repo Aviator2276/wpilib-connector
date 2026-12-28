@@ -70,12 +70,20 @@ Disable the robot before hiding the Sim GUI or changing tabs. Hiding keeps it
 connected. The arrow beside either name splits the workspace into two standalone
 tabs, reloading both tools. Reopen **WPILib Simulator** from Coder to tile again.
 
+## Java formatting
+
+The beta module sets **Charging Courses: Prettier Java** as the default Java formatter in code-server.
+Use **Format Document** in a Java file. The workspace bundles [JHipster Prettier Java](https://github.com/jhipster/prettier-java) and Prettier.
+Projects need no npm setup. Format-on-save preferences and other languages keep their existing settings.
+
 ## Practice field and other projects
 
 For a device-driven exercise use `wpilib-ccmsim`, then run `./gradlew run` in
 `~/projects/ccmsim`. This separate [ccmsim sample](../ccmsim/README.md) reads
 PWM outputs. Hold Z to collect, X to spin up, then C while holding X to feed.
 Use V to eject. With the robot disabled, press C and V together to reset the field and score.
+While disabled, tap Z to add 12 Fuel or X to fill to 600. Reset restores the original 12.
+The demo stores six pieces and feeds them in pickup order while you hold X and C.
 Select Autonomous and Enable on a fresh field to watch the first shot score.
 To keep an existing project intact, create a new copy with `wpilib-ccmsim ~/projects/FieldPractice`.
 
@@ -92,7 +100,7 @@ layout uses **Center/Red** coordinates and low-power rendering. Existing saved v
 | `/Practice/Robot` | `Pose3d` | 2026 KitBot |
 | `/Practice/Fuel` | `Pose3d[]` | Fuel |
 | `/Practice/Components` | `Pose3d[]` | ccmsim wheel and roller transforms |
-| `/Practice/Robot/Score` | `int[]` | ccmsim +X and −X hub totals |
+| `/Practice/Robot/Score` | `int[]` | +X and −X hub totals, hopper count, capacity, total Fuel, enabled flag |
 
 Other Java projects can use `./gradlew run` from their own root with matching GradleRIO and desktop dependencies.
 Use the [2027 migration guide](https://docs.wpilib.org/en/2027/docs/software/vscode-overview/importing-last-years-robot-code.html) for older projects.

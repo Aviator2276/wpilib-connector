@@ -1,0 +1,16 @@
+{
+  "name": "prettier-java",
+  "publisher": "chargingcourses",
+  "displayName": "Charging Courses: Prettier Java",
+  "description": "Format Java files with the workspace's bundled JHipster Prettier plugin.",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "engines": { "vscode": "^1.125.0" },
+  "activationEvents": ["onLanguage:java"],
+  "main": "./extension.cjs",
+  "dependencies": {
+    "prettier": "3.10.3",
+    "prettier-plugin-java": "2.12.0"
+  }
+}
