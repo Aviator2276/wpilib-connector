@@ -90,14 +90,39 @@ public final class FieldTest {
       assert Math.abs(p.x() - prev.x()) < .02 && Math.abs(p.z() - prev.z()) < .01;
       prev = p;
     }
-    assert f.pieces().stream().filter(p -> p.phase() == Phase.HELD).count() == 1;
+    assert f.pieces().stream().filter(p -> p.phase() == Phase.HELD).count() == 2;
     for (int i = 0; i < 3; i++) f.step(d, .005, true, false, false, 12, 12, 120, 100);
     for (int i = 0; i < 60; i++) f.step(d, .005, true, false, false, 12, 0, 120, 0);
     assert f.pieces().getFirst().phase() == Phase.HELD;
     assert Math.abs(f.pieces().getFirst().x() + .055) < 1e-9;
   }
 
+  static void hopper() {
+    var d = at(0, 0, 0, 0);
+    var f = world(d, false);
+    for (int i = 0; i < 7; i++) {
+      assert f.addFuel(d, 1) == 1;
+      for (int j = 0; j < 55; j++) f.step(d, .005, true, false, false, -12, 0, -120, 0);
+    }
+    assert f.pieces().stream().filter(p -> p.phase() == Phase.HELD).count() == 6;
+    int shots = 0;
+    for (int i = 0; i < 400; i++) {
+      if (f.step(d, .005, true, false, false, 12, 12, 120, 120) == Transfer.RELEASE) {
+        assert f.pieces().get(shots++).phase() == Phase.LAUNCHED;
+      }
+    }
+    assert shots == 6 && f.pieces().size() == 7;
+    assert f.addFuel(d, 600) == 593;
+    assert f.addFuel(d, 12) == 0;
+    for (int i = 0; i < 600; i++) {
+      f.step(at(i * .004, 0, 0, .8), .005, true, false, false, -12, 0, -120, 0);
+    }
+    assert f.pieces().size() == 600;
+    assert f.pieces().stream().allMatch(p -> Math.abs(p.x()) < Field.X && Math.abs(p.y()) < Field.Y);
+  }
+
   public static void main(String[] args) {
+    hopper();
     bounds();
     contacts();
     intake();

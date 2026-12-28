@@ -129,6 +129,16 @@ public final class Session implements AutoCloseable {
 
   public Snapshot snapshot() { return last; }
 
+  /** Place additional practice Fuel. The next tick publishes the new pieces. */
+  public int addFuel(int count) {
+    check();
+    if (enabled.getAsBoolean()) throw new IllegalStateException("addFuel: disable the robot first");
+    if (count < 0) throw new IllegalArgumentException("addFuel: count must be nonnegative");
+    return field.addFuel(last.drive, count);
+  }
+
+  public static final int HOPPER_CAPACITY = Field.CAPACITY, MAX_FUEL = Field.MAX_FUEL;
+
   public void reset() {
     check();
     if (enabled.getAsBoolean()) throw new IllegalStateException("reset: disable the robot first");

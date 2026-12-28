@@ -67,6 +67,9 @@ desired = {"wpilib.skipSelectSimulateExtension": True}
 if os.path.isfile("/opt/wpilib-websim/2027.env"):
     for key in ("java.jdt.ls.java.home", "java.import.gradle.java.home"):
         desired[key] = "/usr/lib/jvm/java-25-openjdk-amd64"
+if os.path.isfile("/opt/wpilib-websim/prettier-java.vsix"):
+    desired["[java]"] = {**settings.get("[java]", {}),
+                         "editor.defaultFormatter": "chargingcourses.prettier-java"}
 if any(settings.get(key) != value for key, value in desired.items()):
     settings.update(desired)
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -141,6 +144,10 @@ done
         cs=code-server
       fi
       if [ -n "$cs" ]; then
+        if [ -f "$INSTALL/prettier-java.vsix" ]; then
+          "$cs" --install-extension "$INSTALL/prettier-java.vsix" --force \
+            || log "could not install Prettier Java"
+        fi
         if [ ! -d "$ext_dir/wpilibsuite.vscode-wpilib-$ver" ]; then
           rm -rf "$ext_dir"/wpilibsuite.vscode-wpilib-* 2> /dev/null || true
           "$cs" --install-extension "$vsix" --force \

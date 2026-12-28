@@ -19,7 +19,7 @@ public final class Robot extends TimedRobot {
   private Bindings bindings;
   private Viewer viewer;
   private int autoTick;
-  private boolean resetHeld;
+  private boolean resetHeld, addHeld, fillHeld;
 
   public Robot() {
     if (!isSimulation()) throw new IllegalStateException("Use this demo in desktop simulation only");
@@ -82,12 +82,24 @@ public final class Robot extends TimedRobot {
 
   @Override public void disabledStart() {
     devices.command(0, 0, false, false, false, false);
+    // A mechanism button held across Disable must not change the field.
+    var pad = DriverStation.getGenericHID(0);
+    addHeld = pad.getRawButton(0);
+    fillHeld = pad.getRawButton(1);
+    resetHeld = pad.getRawButton(2) && pad.getRawButton(3);
   }
 
   @Override public void disabledPeriodic() {
     var pad = DriverStation.getGenericHID(0);
     boolean reset = pad.getRawButton(2) && pad.getRawButton(3);
-    if (reset && !resetHeld && bindings != null) bindings.sim.reset();
+    boolean add = pad.getRawButton(0), fill = pad.getRawButton(1);
+    if (bindings != null) {
+      if (reset && !resetHeld) bindings.sim.reset();
+      else if (!reset && fill && !fillHeld) bindings.sim.addFuel(org.chargingcourses.ccmsim.Session.MAX_FUEL);
+      else if (!reset && add && !addHeld) bindings.sim.addFuel(12);
+    }
+    addHeld = add;
+    fillHeld = fill;
     resetHeld = reset;
   }
 

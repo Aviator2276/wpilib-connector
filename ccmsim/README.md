@@ -1,6 +1,6 @@
-# ccmsim 0.2.0-dev.1
+# ccmsim 0.3.0-dev.1
 
-`org.chargingcourses:ccmsim:0.2.0-dev.1` is a workspace-local Java 25 library.
+`org.chargingcourses:ccmsim:0.3.0-dev.1` is a workspace-local Java 25 library.
 It models a differential drive, a shared intake/launcher roller, a feeder and Fuel.
 The [handoff](../docs/ccmsim.md) describes the broader project.
 This demo uses illustrative parameters. The instructor's Commands v3 conversion and physical calibration are pending.
@@ -24,9 +24,14 @@ Existing copies keep their original robot code and dependency. To try this versi
 2. Choose **Autonomous**, then **Enable**. The robot drives forward, collects the center piece, spins up and feeds it.
 3. Select **Disable**. Drag **Keyboard 0** onto the **Joystick[0]** label. Press **C + V** together while disabled to reset pose, pieces and scores.
 4. Choose **Teleoperated**, then **Enable**. Use **W/S** to drive and **A/D** to turn.
-5. Drive slowly toward the center piece while holding **Z** (intake). Release Z after pickup.
-6. Hold **X** to prepare. The piece should stay in the robot. Keep holding X and press **C** to feed. **V** ejects instead.
+5. Drive slowly through Fuel while holding **Z**. Watch the hopper count increase to six.
+6. Hold **X** to prepare. Keep holding X and hold **C** to feed pieces in order. **V** ejects instead.
 7. Choose **Disable** before changing devices. A gamepad uses axes 1 and 0, then raw button indices 0 through 3 in Z/X/C/V order.
+
+With the robot **disabled**, tap **Z** to add up to 12 pieces or **X** to fill to 600 total.
+New pieces go in front of the robot first, then into open midfield positions. The total includes stored and airborne Fuel.
+Press **C + V** to restore the 12-piece exercise. Release mechanism keys before using them for field setup.
+For a custom project, `sim.addFuel(count)` returns the number placed. The next simulation tick includes them in the snapshot.
 
 In [Robot.java](consumer/src/main/java/frc/robot/Robot.java), change the feeder line to `set(feeder, 0);`.
 Repeat the same inputs. The roller still reaches speed, but the piece stays inside.
@@ -114,7 +119,7 @@ The simulation clock advances independently of viewer connections. A reset resto
 
 ## Demo profile and limits
 
-All values below describe the local demo revision `0.2.0-dev.1`.
+All values below describe the local demo revision `0.3.0-dev.1`.
 The welded field uses the bundled field dimensions, WPILib tag locations and [2026 geometry references](https://github.com/Mechanical-Advantage/RobotCode2026Public/blob/main/src/main/java/org/littletonrobotics/frc2026/FieldConstants.java).
 The drive response, roller behavior and PWM assignments are illustrative. None are KitBot measurements.
 
@@ -131,7 +136,8 @@ The drive response, roller behavior and PWM assignments are illustrative. None a
 | Release | 0.25 m ahead, 0.50 m high. At nominal speed, 2.6 m/s forward plus chassis motion and 6.2 m/s upward. Ejection uses 1.6 m/s forward. |
 
 Construct `Session.Profile` to override geometry, start, preload, loose pieces, dynamics and release parameters.
-The model carries one piece. Collection takes 0.24 seconds. Feed progress follows the feeder's shaft travel and reverses on cancellation.
+The demo hopper has six slots. Collection takes 0.24 seconds per piece. Feed progress follows the feeder's shaft travel and reverses on cancellation.
+After each release, the remaining pieces move toward the front of the queue.
 The solver uses substeps of at most 5 ms. It models gravity, quadratic drag, ground bounce, rolling resistance and equal-mass Fuel impacts.
 The rotated bumper rectangle stops or slides along walls, hubs, tower envelopes and trench supports. Ramps affect chassis height and pitch.
 The demo assumes the robot clears the trench bar. The bar still deflects airborne Fuel.

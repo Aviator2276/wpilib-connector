@@ -42,6 +42,13 @@ WORKDIR /src
 COPY web/ ./
 RUN bun install --frozen-lockfile && bun run test && bun run build
 
+FROM --platform=$BUILDPLATFORM node:24-bookworm-slim AS formatter
+WORKDIR /formatter
+COPY images/beta/prettier-java/ ./
+COPY LICENSE ./
+RUN npm ci --ignore-scripts --no-audit --no-fund && node test.cjs \
+    && npx --yes @vscode/vsce@4.1.1 package --allow-missing-repository --out /prettier-java.vsix
+
 FROM practice AS workspace
 USER root
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -71,6 +78,7 @@ COPY --from=web /src/dist/ web/
 COPY --from=scope /scope/ web/scope/
 COPY --from=wasm /dist/ wasm/
 COPY LICENSE THIRD-PARTY-NOTICES.md ./
+COPY --from=formatter /prettier-java.vsix ./
 COPY ccmsim/ /opt/ccmsim/
 RUN bash /opt/ccmsim/package.sh /opt/ccmsim/dist \
     && bash /opt/ccmsim/test.sh /opt/ccmsim/dist \

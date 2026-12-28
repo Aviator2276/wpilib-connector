@@ -1,6 +1,7 @@
 package frc.robot;
 
 import java.util.*;
+import org.chargingcourses.ccmsim.Session;
 import org.chargingcourses.ccmsim.Session.*;
 import org.wpilib.math.geometry.*;
 import org.wpilib.networktables.*;
@@ -28,7 +29,7 @@ final class Viewer implements AutoCloseable {
     fuel = pieces.publish();
     components = parts.publish();
     score = totals.publish();
-    entry("model").setString("ccmsim 0.2.0-dev.1 / demo");
+    entry("model").setString("ccmsim 0.3.0-dev.1 / demo");
     entry("Rollers/.type").setString("Mechanism2d");
     entry("Rollers/dims").setDoubleArray(new double[]{4, 2});
     entry("Rollers/backgroundColor").setString("#20252B");
@@ -81,7 +82,9 @@ final class Viewer implements AutoCloseable {
     robot.set(new Pose3d(d.x(), d.y(), s.terrain().height(),
         new Rotation3d(0, s.terrain().pitch(), d.yaw())));
     components.set(components(s));
-    score.set(new long[]{s.score().positiveX(), s.score().negativeX()});
+    long held = s.pieces().stream().filter(p -> p.phase() == Phase.HELD).count();
+    score.set(new long[]{s.score().positiveX(), s.score().negativeX(), held,
+        Session.HOPPER_CAPACITY, s.pieces().size(), s.enabled() ? 1 : 0});
     fuel.set(s.pieces().stream().map(p -> new Pose3d(p.x(), p.y(), p.z(), new Rotation3d()))
         .toArray(Pose3d[]::new));
     entry("seconds").setDouble(s.seconds());

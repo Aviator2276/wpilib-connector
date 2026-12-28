@@ -150,6 +150,7 @@ public class ModelTest {
     left = right = 0.4;
     assert run(10).drive().yaw() < 0;
     rejects(sim::reset);
+    rejects(() -> sim.addFuel(12));
     rejects(() -> sim.step(10, 0.02));
     rejects(() -> sim.step(11, Double.NaN));
     rejects(() -> sim.step(11, 20));

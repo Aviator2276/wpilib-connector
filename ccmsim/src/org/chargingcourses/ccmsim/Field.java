@@ -9,6 +9,7 @@ final class Field {
   static final double HUB = 3.645, RIM = 1.829, THROAT = 1.435, OPEN = .53;
   static final double R = .075, LENGTH = .41, WIDTH = .36; // radius and bumper half-extents
   private static final double G = 9.81;
+  static final int CAPACITY = 6, MAX_FUEL = 600;
   private record Box(double x, double y, double halfX, double halfY, double bottom, double top) {}
   private static final List<Box> SOLIDS = obstacles();
 
@@ -68,6 +69,8 @@ final class Field {
 
   private static final class Ball {
     double x, y, z, vx, vy, vz, returnTime;
+    double pickup, startX, startY, startZ;
+    Ball next;
     Phase phase = Phase.LOOSE;
     Ball(double x, double y) {
       this.x = x;
@@ -158,8 +161,11 @@ final class Field {
 
   private final Profile profile;
   private final List<Ball> balls = new ArrayList<>();
-  private Ball held;
-  private double pickup, feed, startX, startY, startZ;
+  private final List<Ball> hopper = new ArrayList<>(CAPACITY);
+  private double feed, recovery;
+  // A cell is one diameter wide. Only adjacent cells can contain contacts.
+  private static final int COLS = (int) Math.ceil(X / R) + 2;
+  private final Ball[] cells = new Ball[COLS * ((int) Math.ceil(Y / R) + 2)];
   private int positive, negative;
 
   Field(Profile profile, Drive.State d) {
@@ -167,9 +173,10 @@ final class Field {
     if (!clear(d.x(), d.y(), d.yaw())) throw new IllegalArgumentException("start: move clear of field solids");
     for (var p : profile.loose()) balls.add(new Ball(p.x(), p.y()));
     if (profile.preload()) {
-      held = new Ball(0, 0);
+      var held = new Ball(0, 0);
       balls.add(held);
-      pickup = 1;
+      hopper.add(held);
+      held.pickup = 1;
       attach(d);
     }
   }
@@ -177,57 +184,112 @@ final class Field {
   List<Piece> pieces() { return balls.stream().map(Ball::snapshot).toList(); }
   Score score() { return new Score(positive, negative); }
 
+  int addFuel(Drive.State d, int count) {
+    int before = balls.size();
+    count = Math.min(count, MAX_FUEL - before);
+    // Fill the nearest empty positions in front first. Spill into the neutral
+    // zone when backing up to a wall or loading the full practice arrangement.
+    double c = Math.cos(d.yaw()), s = Math.sin(d.yaw());
+    for (int i = 0; i < 4 && balls.size() - before < count; ++i) {
+      for (int j : new int[]{0, -1, 1, -2, 2}) {
+        if (balls.size() - before == count) break;
+        double x = .57 + i * .18, y = j * .18;
+        place(d, d.x() + c*x - s*y, d.y() + s*x + c*y);
+      }
+    }
+    for (int row = 0; row < 34 && balls.size() - before < count; ++row) {
+      double y = (row % 2 == 0 ? 1 : -1) * (.09 + .18 * (row / 2));
+      for (int col = 0; col < 30 && balls.size() - before < count; ++col) {
+        double x = (col % 2 == 0 ? 1 : -1) * (.09 + .18 * (col / 2));
+        place(d, x, y);
+      }
+    }
+    return balls.size() - before;
+  }
+
+  private void place(Drive.State d, double x, double y) {
+    double c = Math.cos(d.yaw()), s = Math.sin(d.yaw());
+    if (Math.abs(x) > X - R || Math.abs(y) > Y - R || ground(x, y) > 0 ||
+        (Math.abs((x-d.x())*c + (y-d.y())*s) < LENGTH + R &&
+         Math.abs((y-d.y())*c - (x-d.x())*s) < WIDTH + R)) return;
+    for (var box : SOLIDS)
+      if (Math.abs(x-box.x) < box.halfX + R && Math.abs(y-box.y) < box.halfY + R) return;
+    for (var other : balls) {
+      double dx = other.x-x, dy = other.y-y;
+      if (dx*dx + dy*dy < 4*R*R) return;
+    }
+    balls.add(new Ball(x, y));
+  }
+
   private void attach(Drive.State d) {
     double c = Math.cos(d.yaw()), s = Math.sin(d.yaw());
-    double t = pickup * pickup * (3 - 2 * pickup);
-    double local = startX * (1-t) + t * (-.055 + feed * (profile.exitOffset() + .055));
-    double lateral = startY * (1-t);
-    double height = startZ * (1-t) + t * (.23 + feed * (profile.exitHeight() - .23));
     var terrain = terrain(d);
-    held.x = d.x() + local*c - lateral*s;
-    held.y = d.y() + local*s + lateral*c;
-    held.z = height + terrain.height() - local * Math.sin(terrain.pitch());
-    held.phase = Phase.HELD;
-    held.vx = held.vy = held.vz = 0;
+    for (int i = 0; i < hopper.size(); ++i) {
+      var held = hopper.get(i);
+      double t = held.pickup * held.pickup * (3 - 2 * held.pickup);
+      double travel = i == 0 ? feed : 0;
+      double slot = -.055 - (i / 3) * .16;
+      double local = held.startX * (1-t) + t * (slot + travel * (profile.exitOffset() - slot));
+      double lateral = held.startY * (1-t) + t * (i % 3 == 0 ? 0 : i % 3 == 1 ? -.16 : .16);
+      double height = held.startZ * (1-t) + t * (.23 + travel * (profile.exitHeight() - .23));
+      held.x = d.x() + local*c - lateral*s;
+      held.y = d.y() + local*s + lateral*c;
+      held.z = height + terrain.height() - local * Math.sin(terrain.pitch());
+      held.phase = Phase.HELD;
+      held.vx = held.vy = held.vz = 0;
+    }
   }
 
   private void release(Drive.State d, boolean launch, double speed) {
+    Ball held = hopper.removeFirst();
     double v = (d.leftMps() + d.rightMps()) / 2 + (launch ? profile.launchMps() * speed : 1.6);
     double tangent = profile.exitOffset() * (d.rightMps() - d.leftMps()) / profile.drive().trackMeters();
     held.vx = v * Math.cos(d.yaw()) - tangent * Math.sin(d.yaw());
     held.vy = v * Math.sin(d.yaw()) + tangent * Math.cos(d.yaw());
     held.vz = launch ? profile.verticalMps() * speed : 0;
     held.phase = launch ? Phase.LAUNCHED : Phase.EJECTED;
-    held = null;
-    pickup = feed = 0;
+    feed = 0;
+    recovery = .22;
+    // Move the queue forward from its actual positions instead of snapping slots.
+    for (var b : hopper) beginPickup(b, d);
+  }
+
+  private void beginPickup(Ball b, Drive.State d) {
+    double x = b.x - d.x(), y = b.y - d.y();
+    b.startX = x * Math.cos(d.yaw()) + y * Math.sin(d.yaw());
+    b.startY = y * Math.cos(d.yaw()) - x * Math.sin(d.yaw());
+    b.startZ = b.z - terrain(d).height() + b.startX * Math.sin(terrain(d).pitch());
+    b.pickup = 0;
   }
 
   private Transfer transfer(Drive.State d, double dt, boolean on, boolean jam, boolean missing,
                             double rollerV, double feederV, double roller, double feeder) {
     if (!on || jam) {
-      if (held != null) attach(d);
+      attach(d);
       return on ? Transfer.JAMMED : Transfer.DISABLED;
     }
-    if (held == null) {
-      if (rollerV >= 0 || roller >= -10 || feederV != 0) return Transfer.IDLE;
+    recovery = Math.max(0, recovery - dt);
+    for (Ball b : hopper) b.pickup = Math.min(1, b.pickup + dt / .24);
+    if (hopper.size() < CAPACITY && (hopper.isEmpty() || hopper.getLast().pickup == 1)
+        && rollerV < 0 && roller < -10 && feederV == 0) {
       double c = Math.cos(d.yaw()), s = Math.sin(d.yaw());
       for (Ball p : balls) {
         if (p.phase != Phase.LOOSE || p.z > ground(p.x, p.y) + .12) continue;
         double x = p.x - d.x(), y = p.y - d.y();
         double u = x*c + y*s, v = y*c - x*s;
         if (u <= 0 || Math.hypot(u - profile.intakeOffset(), v) > profile.radius()) continue;
-        held = p;
-        startX = u; startY = v; startZ = p.z - terrain(d).height();
+        hopper.add(p);
+        beginPickup(p, d);
         attach(d);
         return Transfer.PICKUP;
       }
-      return Transfer.IDLE;
     }
-    pickup = Math.min(1, pickup + dt / .24);
+    if (hopper.isEmpty()) return Transfer.IDLE;
+    double pickup = hopper.getFirst().pickup;
     boolean eject = feederV < 0 && feeder < -10;
     boolean ready = rollerV > 0 && roller >= profile.readyRadPerSec();
     boolean launch = ready && feederV > 0 && feeder >= 10;
-    if (pickup == 1 && (launch || eject)) {
+    if (pickup == 1 && recovery == 0 && (launch || eject)) {
       feed = Math.min(1, feed + dt * Math.abs(feeder) / 3.1);
     } else feed = Math.max(0, feed - dt * 8);
     attach(d);
@@ -235,7 +297,7 @@ final class Field {
       release(d, launch, roller / (12 * profile.rollerRadPerSecPerVolt()));
       return launch ? Transfer.RELEASE : Transfer.EJECT;
     }
-    if (pickup < 1) return Transfer.PICKUP;
+    if (hopper.getLast().pickup < 1) return Transfer.PICKUP;
     if (eject || launch) return Transfer.FEEDING;
     if (rollerV <= 0) return feederV > 0 ? Transfer.TOO_SLOW : Transfer.STORED;
     if (!ready) return feederV > 0 ? Transfer.TOO_SLOW : Transfer.PREPARING;
@@ -294,18 +356,30 @@ final class Field {
   }
 
   private boolean active(Ball p) {
-    return p != held && p.phase != Phase.CAPTURED && p.phase != Phase.SCORED;
+    return p.phase != Phase.HELD && p.phase != Phase.CAPTURED && p.phase != Phase.SCORED;
   }
 
   Transfer step(Drive.State d, double dt, boolean on, boolean jam, boolean missing,
                 double rollerV, double feederV, double roller, double feeder) {
     var robot = new Box(d.x(), d.y(), LENGTH, WIDTH, 0, .31 + terrain(d).height());
     Transfer result = transfer(d, dt, on, jam, missing, rollerV, feederV, roller, feeder);
-    for (var b : balls) if (b != held) free(b, d, robot, dt);
-    for (int i = 0; i < balls.size(); ++i) {
-      Ball a = balls.get(i);
+    Arrays.fill(cells, null);
+    for (Ball a : balls) {
+      if (a.phase == Phase.HELD) continue;
+      if (a.phase != Phase.LOOSE || a.vx != 0 || a.vy != 0 || a.vz != 0 || a.z != R ||
+          (Math.abs(a.x - d.x()) < .7 && Math.abs(a.y - d.y()) < .7)) free(a, d, robot, dt);
       if (!active(a)) continue;
-      for (int j = 0; j < i; ++j) if (active(balls.get(j))) a.collide(balls.get(j));
+      int col = 1 + (int)((a.x + X) / (2*R)), row = 1 + (int)((a.y + Y) / (2*R));
+      int index = row * COLS + col;
+      for (int dy = -COLS; dy <= COLS; dy += COLS) {
+        for (int dx = -1; dx <= 1; ++dx) {
+          for (Ball b = cells[index + dy + dx]; b != null; b = b.next) a.collide(b);
+        }
+      }
+      a.next = cells[index];
+      cells[index] = a;
+    }
+    for (Ball a : balls) if (active(a)) {
       a.walls();
       a.z = Math.max(a.z, ground(a.x, a.y) + R);
     }

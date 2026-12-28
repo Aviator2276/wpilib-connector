@@ -106,6 +106,10 @@ redistributed here.
 
 ## 2027 beta additions
 
+The workspace Java formatter bundles [Prettier](https://github.com/prettier/prettier)
+and [JHipster Prettier Java](https://github.com/jhipster/prettier-java), including
+web-tree-sitter. Package licenses ship in the VSIX under `extension/node_modules/`.
+
 The beta image includes [AdvantageScope Lite](https://github.com/Mechanical-Advantage/AdvantageScope)
 and the assets in its IPK. The build adapts the NT4 URLs, content security
 policy and first-run layout. The build separates the included 2026 KitBot

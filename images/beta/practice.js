@@ -13,15 +13,23 @@ window.addEventListener("DOMContentLoaded", () => {
   const total = document.createElement("strong");
   total.style.color = "#ffcb54";
   const hubs = document.createElement("span");
+  const inventory = document.createElement("span");
   const reset = document.createElement("span");
   reset.textContent = "Reset: Disable, then C + V";
   reset.style.color = "#bdc9d5";
-  strip.append(label, total, hubs, reset);
+  strip.append(label, total, hubs, inventory, reset);
+  strip.style.gap = "0 12px";
+  strip.style.flexWrap = "wrap";
+  strip.style.height = "auto";
+  strip.style.lineHeight = "24px";
+  new ResizeObserver(() => {
+    if (strip.isConnected) frame.style.height = `calc(100% - ${strip.offsetHeight}px)`;
+  }).observe(strip);
   let previous = "";
   setInterval(() => {
     const log = frame.contentWindow?.log;
     const values = log?.getNumberArray("NT:/Practice/Robot/Score", Infinity, Infinity)?.values.at(-1);
-    if (values?.length !== 2) {
+    if (![2, 6].includes(values?.length)) {
       if (strip.isConnected) {
         strip.remove();
         frame.style.height = "";
@@ -29,14 +37,16 @@ window.addEventListener("DOMContentLoaded", () => {
       }
       return;
     }
-    const [plus, minus] = values;
-    if (previous === `${plus}:${minus}`) return;
-    previous = `${plus}:${minus}`;
+    const [plus, minus, held, capacity, count, enabled] = values;
+    if (previous === values.join(":")) return;
+    previous = values.join(":");
+    inventory.textContent = count === undefined ? "" : `Hopper ${held}/${capacity} · Total ${count}`;
+    reset.textContent = count === undefined ? "Reset: Disable, then C + V" :
+      enabled ? "Disable to edit field" : "Z: +12 · X: Fill to 600 · C + V: Reset";
     total.textContent = String(plus + minus);
     hubs.textContent = `+X hub: ${plus}     −X hub: ${minus}`;
     hubs.style.whiteSpace = "pre";
-    frame.style.height = "calc(100% - 24px)";
-    document.body.append(strip);
+    if (!strip.isConnected) document.body.append(strip);
   }, 200);
 });
 
